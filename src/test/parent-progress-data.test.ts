@@ -19,7 +19,7 @@ describe("parent progress data contract",()=>{
  });
  it("requires revalidation before returning a child's summaries and never queries attempts",async()=>{
   const q=query({data:link,error:null}),revoked=query({data:null,error:null});
-  fake.from.mockReturnValueOnce(q).mockReturnValueOnce(query({data:null,error:null})).mockReturnValueOnce(query({count:0,error:null})).mockReturnValueOnce(query({count:0,error:null})).mockReturnValueOnce(revoked);
+  fake.from.mockReturnValueOnce(q).mockReturnValueOnce(query({data:null,error:null})).mockReturnValueOnce(revoked);
   await expect(loadChildSummary("p","c")).rejects.toThrow("Child link not verified");
   expect(fake.from).not.toHaveBeenCalledWith("attempts");
  });
@@ -34,9 +34,11 @@ describe("parent progress data contract",()=>{
   expect(recordedAccuracy({...stats,total_questions:0})).toBeNull();
   expect(recordedAccuracy({...stats,correct_answers:11})).toBeNull();
  });
- it("preserves unavailable and zero counts separately",async()=>{
-  fake.from.mockReturnValueOnce(query({data:link,error:null})).mockReturnValueOnce(query({data:null,error:{message:"denied"}})).mockReturnValueOnce(query({count:0,error:null})).mockReturnValueOnce(query({count:null,error:{message:"denied"}})).mockReturnValueOnce(query({data:link,error:null}));
-  expect(await loadChildSummary("p","c")).toEqual({stats:null,badges:0,certificates:null});
+ it("marks own-only badge and certificate metrics unavailable and never requests their rows",async()=>{
+  fake.from.mockReturnValueOnce(query({data:link,error:null})).mockReturnValueOnce(query({data:null,error:{message:"denied"}})).mockReturnValueOnce(query({data:link,error:null}));
+  expect(await loadChildSummary("p","c")).toEqual({stats:null,badges:null,certificates:null});
+  expect(fake.from).not.toHaveBeenCalledWith("user_badges");
+  expect(fake.from).not.toHaveBeenCalledWith("certificates");
   expect(recordedAccuracy(null)).toBeNull();
  });
 });
