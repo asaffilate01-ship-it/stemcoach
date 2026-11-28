@@ -10,9 +10,6 @@ export type ChildSummary={
 export function recordedAccuracy(stats:ChildSummary["stats"]):number|null{
   return stats&&validStudentStats(stats)&&stats.total_questions>0?Math.round(100*stats.correct_answers/stats.total_questions):null;
 }
-function checkedCount(result:{count:number|null;error:unknown}):number|null{
-  return !result.error&&typeof result.count==="number"&&Number.isSafeInteger(result.count)&&result.count>=0?result.count:null;
-}
 export async function loadApprovedChildren(accountId:string){
   const links=await supabase.from("parent_links").select("parent_id,child_id,status").eq("parent_id",accountId).eq("status","approved").order("child_id").limit(PARENT_LINK_LIMIT+1);
   if(links.error||!Array.isArray(links.data)||links.data.some(l=>l.parent_id!==accountId||l.status!=="approved"||!l.child_id))throw new Error("Approved links unavailable");
@@ -29,14 +26,13 @@ async function verifyLink(accountId:string,childId:string){
 }
 export async function loadChildSummary(accountId:string,childId:string):Promise<ChildSummary>{
   await verifyLink(accountId,childId);
-  const [stats,badges,certificates]=await Promise.all([
-    supabase.from("user_stats").select("user_id,total_questions,correct_answers,streak,xp,level,longest_streak,perfect_scores,last_active_date").eq("user_id",childId).maybeSingle(),
-    supabase.from("user_badges").select("id",{count:"exact",head:true}).eq("user_id",childId),
-    supabase.from("certificates").select("id",{count:"exact",head:true}).eq("user_id",childId),
-  ]);
+  // Current hosted RLS permits parents to read approved-child stats only.
+  // Own-only badge/certificate SELECT policies return invisible rows as zero.
+  // Do not query or interpret those counts until a consent-checked server summary exists.
+  const stats=await supabase.from("user_stats").select("user_id,total_questions,correct_answers,streak,xp,level,longest_streak,perfect_scores,last_active_date").eq("user_id",childId).maybeSingle();
   await verifyLink(accountId,childId);
   if(stats.data&&stats.data.user_id!==childId)throw new Error("Summary account mismatch");
   const row=stats.data;
   const valid=!stats.error&&row&&validStudentStats(row)&&[row.level,row.longest_streak,row.perfect_scores].every(v=>Number.isSafeInteger(v)&&v>=0);
-  return {stats:valid?row:null,badges:checkedCount(badges),certificates:checkedCount(certificates)};
+  return {stats:valid?row:null,badges:null,certificates:null};
 }
