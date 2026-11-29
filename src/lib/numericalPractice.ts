@@ -109,3 +109,34 @@ export function calculateStudyExpression(value: string): CalculationResult {
     return { ok: false, reason: message === "division-by-zero" ? "zero" : message === "number-out-of-range" ? "range" : "invalid" };
   }
 }
+
+/** Explicitly authored units only. Convert using exact rational factors, never
+ * infer dimensions from a question's prose or accept unitless submissions. */
+const studyUnits = {
+  mm: ["length", "1/1000"], cm: ["length", "1/100"], m: ["length", "1"], km: ["length", "1000"],
+  mg: ["mass", "1/1000000"], g: ["mass", "1/1000"], kg: ["mass", "1"],
+  ms: ["time", "1/1000"], s: ["time", "1"], min: ["time", "60"], h: ["time", "3600"],
+  mL: ["volume", "1/1000"], L: ["volume", "1"],
+  "m/s": ["speed", "1"], "km/h": ["speed", "5/18"],
+} as const;
+export type StudyUnit = keyof typeof studyUnits;
+export function isStudyUnit(value: unknown): value is StudyUnit {
+  return typeof value === "string" && Object.prototype.hasOwnProperty.call(studyUnits, value);
+}
+export function quantityAnswerMatches(response: string, expected: string, unit: StudyUnit, tolerance = 0): boolean {
+  if (typeof response !== "string" || response.length > MAX_INPUT || !isStudyUnit(unit) ||
+      !Number.isFinite(tolerance) || tolerance < 0) return false;
+  const match = /^(.+?)\s*([A-Za-z]+(?:\/[A-Za-z]+)?)$/.exec(response.trim());
+  if (!match || !isStudyUnit(match[2])) return false;
+  const [dimension, factor] = studyUnits[match[2]];
+  const [expectedDimension, expectedFactor] = studyUnits[unit];
+  if (dimension !== expectedDimension) return false;
+  const a = parseNumericalLiteral(match[1]), b = parseNumericalLiteral(expected);
+  const f = parseNumericalLiteral(factor), g = parseNumericalLiteral(expectedFactor);
+  const t = parseNumericalLiteral(String(tolerance));
+  if (!a || !b || !f || !g || !t) return false;
+  const numerator = a.numerator * f.numerator * g.denominator;
+  const denominator = a.denominator * f.denominator * g.numerator;
+  const difference = abs(numerator * b.denominator - b.numerator * denominator);
+  return difference * t.denominator <= t.numerator * denominator * b.denominator;
+}
