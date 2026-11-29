@@ -13,3 +13,14 @@ describe("bounded coordinate answers",()=>{
   expect(pointMatches("6,0","6,0",grid)).toBe(false);
  });
 });
+
+import { emptyResponse, isCorrectResponse, inspectQuestion } from "@/lib/qaEngine";
+import type { TutorialCheckpoint } from "@/data/tutorials";
+it("grades opt-in coordinate questions with no change to ordinary short answers",()=>{
+ const q: TutorialCheckpoint = {question:"Plot the point with x = 2 and y = -3.",options:[],answer:"2,-3",explanation:"Move two units right and three units down.",format:"short-text",coordinateGrid:{min:-5,max:5}};
+ expect(inspectQuestion(q)).toEqual([]);
+ expect(isCorrectResponse(q,{...emptyResponse(q),freeText:"2, -3"})).toBe(true);
+ expect(isCorrectResponse(q,{...emptyResponse(q),freeText:"-3,2"})).toBe(false);
+ expect(inspectQuestion({...q,answer:"6,0"})).toContain("invalid coordinate key");
+ expect(inspectQuestion({...q,polynomial:true})).toContain("invalid coordinate key");
+});
