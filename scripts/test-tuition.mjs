@@ -37,3 +37,6 @@ const remove=brand==='stemcoach'?`DELETE FROM class_members WHERE user_id='${stu
 await db.exec(remove);check(await value(student,'select count(*)::int from tuition_learning_plans'),0);check(await value(teacher,'select count(*)::int from tuition_learning_plans'),0);check(await value(guardian,'select public.get_tuition_guardian_learning()'),[]);await denied(student,submit,submission);await denied(teacher,review,decision);
 await denied(student,'select public.tuition_active($1,$2)',[scope,student]);
 console.log(`${brand}: ${checks} tuition access, retry and review checks passed (isolated predecessor fixtures; no hosted writes).`);await db.close();
+
+// Additional isolated parent-consent policy regression; never opens a hosted connection.
+await import("./test-parent-link-consent.mjs");
