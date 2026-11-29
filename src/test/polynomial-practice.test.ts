@@ -15,3 +15,14 @@ describe("exact polynomial equivalence",()=>{
     expect(parsePolynomial("(x^8)*x")).toBeNull();
   });
 });
+
+import { emptyResponse, isCorrectResponse, inspectQuestion } from "@/lib/qaEngine";
+import type { TutorialCheckpoint } from "@/data/tutorials";
+it("opts in explicitly without changing ordinary written answers",()=>{
+  const q: TutorialCheckpoint = {question:"Expand the polynomial (x+1) squared.",options:[],answer:"x^2+2*x+1",explanation:"Multiply the two brackets and combine like terms.",format:"short-text",polynomial:true};
+  expect(inspectQuestion(q)).toEqual([]);
+  expect(isCorrectResponse(q,{...emptyResponse(q),freeText:"(x+1)^2"})).toBe(true);
+  expect(isCorrectResponse(q,{...emptyResponse(q),freeText:"x^2+1"})).toBe(false);
+  const ordinary={...q,polynomial:false};
+  expect(isCorrectResponse(ordinary,{...emptyResponse(ordinary),freeText:"(x+1)^2"})).toBe(false);
+});
