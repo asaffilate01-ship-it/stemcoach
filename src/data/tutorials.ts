@@ -1,3 +1,4 @@
+import type { CoordinateGrid } from "@/lib/coordinatePractice";
 import type { StudyUnit } from "@/lib/numericalPractice";
 import { stemExpansion } from "./stemExpansion";
 import { nextReasoningExpansion } from "./nextReasoningExpansion";
@@ -34,6 +35,8 @@ export interface TutorialCheckpoint {
   unit?: StudyUnit;
   /** Opt-in exact integer polynomial equivalence for short-text questions. */
   polynomial?: boolean;
+  /** Opt-in ordered integer coordinate on a bounded Cartesian grid. */
+  coordinateGrid?: CoordinateGrid;
   pairs?: Array<{ left: string; right: string }>;
   hint?: string;
   /** Learner-facing fill-in fields. Answer keys are displayed only after reveal. */

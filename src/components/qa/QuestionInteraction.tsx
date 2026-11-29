@@ -1,3 +1,4 @@
+import { CoordinateInput } from "@/components/qa/CoordinateInput";
 import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, CheckCircle2, Lightbulb, RotateCcw, Eye, Volume2, VolumeX } from "lucide-react";
 import { DiagramCanvas } from "@/components/qa/DiagramCanvas";
@@ -124,7 +125,11 @@ export function QuestionInteraction({ question, questionId, speechLanguage = "en
           })}
         </div>
       )}
-      {(format === "numeric" || format === "short-text") && (
+      {format === "short-text" && question.coordinateGrid && (
+        <CoordinateInput grid={question.coordinateGrid} value={response.freeText} disabled={revealed}
+          onChange={(value) => setResponse(prev => ({ ...prev, freeText: value }))} />
+      )}
+      {(format === "numeric" || format === "short-text") && !question.coordinateGrid && (
         <div>
           <label className="mb-1 block text-xs font-semibold" htmlFor={questionId + "-response"}>
             {t(format === "numeric" ? "qa.answerNumber" : "qa.answerWritten")}
