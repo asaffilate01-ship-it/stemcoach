@@ -1,3 +1,4 @@
+import { polynomialEquivalent, parsePolynomial } from "./polynomialPractice";
 import type { TutorialCheckpoint, TutorialQuestionFormat } from "@/data/tutorials";
 import { numericalAnswerMatches, parseNumericalLiteral, quantityAnswerMatches, isStudyUnit } from "./numericalPractice";
 
@@ -60,6 +61,7 @@ export function isCorrectResponse(question: TutorialCheckpoint, response: Questi
         ? numericalAnswerMatches(response.freeText, question.answer, question.tolerance ?? 0)
         : quantityAnswerMatches(response.freeText, question.answer, question.unit, question.tolerance ?? 0);
     case "short-text":
+      if (question.polynomial) return polynomialEquivalent(response.freeText, question.answer);
       return [question.answer, ...(question.acceptedAnswers || [])]
         .map(normaliseWrittenAnswer)
         .includes(normaliseWrittenAnswer(response.freeText));
@@ -119,7 +121,8 @@ export function inspectQuestion(question: TutorialCheckpoint): string[] {
   if (format === "numeric" && (!parseNumericalLiteral(question.answer) || !Number.isFinite(question.tolerance ?? 0) || (question.tolerance ?? 0) < 0))
     issues.push("numeric answer invalid");
   if (question.unit !== undefined && (format !== "numeric" || !isStudyUnit(question.unit))) issues.push("invalid unit");
-  if (format === "short-text" && question.answer.trim().length < 2) issues.push("short answer empty");
+  if (question.polynomial && (format !== "short-text" || !parsePolynomial(question.answer))) issues.push("invalid polynomial key");
+  if (format === "short-text" && !question.polynomial && question.answer.trim().length < 2) issues.push("short answer empty");
   if (format === "ordering") {
     const answer = question.answers || [];
     if (answer.length < 3 || answer.length !== question.options.length ||
