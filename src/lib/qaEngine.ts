@@ -1,5 +1,5 @@
 import type { TutorialCheckpoint, TutorialQuestionFormat } from "@/data/tutorials";
-import { numericalAnswerMatches, parseNumericalLiteral } from "./numericalPractice";
+import { numericalAnswerMatches, parseNumericalLiteral, quantityAnswerMatches, isStudyUnit } from "./numericalPractice";
 
 export interface QuestionResponse {
   choice: string;
@@ -56,7 +56,9 @@ export function isCorrectResponse(question: TutorialCheckpoint, response: Questi
         && expected.every((option) => response.choices.includes(option));
     }
     case "numeric":
-      return numericalAnswerMatches(response.freeText, question.answer, question.tolerance ?? 0);
+      return question.unit === undefined
+        ? numericalAnswerMatches(response.freeText, question.answer, question.tolerance ?? 0)
+        : quantityAnswerMatches(response.freeText, question.answer, question.unit, question.tolerance ?? 0);
     case "short-text":
       return [question.answer, ...(question.acceptedAnswers || [])]
         .map(normaliseWrittenAnswer)
@@ -78,6 +80,8 @@ export function isCorrectResponse(question: TutorialCheckpoint, response: Questi
 
 export function displayAnswer(question: TutorialCheckpoint): string {
   switch (getQuestionFormat(question)) {
+    case "numeric":
+      return question.unit === undefined ? question.answer : question.answer + " " + question.unit;
     case "multiple":
       return (question.answers || []).join("; ");
     case "ordering":
@@ -114,6 +118,7 @@ export function inspectQuestion(question: TutorialCheckpoint): string[] {
   }
   if (format === "numeric" && (!parseNumericalLiteral(question.answer) || !Number.isFinite(question.tolerance ?? 0) || (question.tolerance ?? 0) < 0))
     issues.push("numeric answer invalid");
+  if (question.unit !== undefined && (format !== "numeric" || !isStudyUnit(question.unit))) issues.push("invalid unit");
   if (format === "short-text" && question.answer.trim().length < 2) issues.push("short answer empty");
   if (format === "ordering") {
     const answer = question.answers || [];

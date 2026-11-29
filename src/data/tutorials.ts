@@ -1,3 +1,4 @@
+import type { StudyUnit } from "@/lib/numericalPractice";
 import { stemExpansion } from "./stemExpansion";
 import { nextReasoningExpansion } from "./nextReasoningExpansion";
 import { milestone200Lessons } from "./milestone200Lessons";
@@ -29,6 +30,8 @@ export interface TutorialCheckpoint {
   acceptedAnswers?: string[];
   /** Absolute numerical tolerance; zero means exact comparison. */
   tolerance?: number;
+  /** Opt-in required unit, with tolerance expressed in this unit. */
+  unit?: StudyUnit;
   pairs?: Array<{ left: string; right: string }>;
   hint?: string;
   /** Learner-facing fill-in fields. Answer keys are displayed only after reveal. */
