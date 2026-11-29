@@ -132,7 +132,7 @@ export function QuestionInteraction({ question, questionId, speechLanguage = "en
           <Input dir="auto" id={questionId + "-response"} type="text" inputMode="text"
             autoCapitalize={format === "numeric" ? "off" : undefined} spellCheck={format === "numeric" ? false : undefined}
             autoComplete="off" maxLength={120} disabled={revealed}
-            placeholder={format === "numeric" && question.unit ? `0 ${question.unit}` : t(format === "numeric" ? "qa.numberPlaceholder" : "qa.writtenPlaceholder")}
+            placeholder={question.polynomial ? "2*x + 1" : format === "numeric" && question.unit ? `0 ${question.unit}` : t(format === "numeric" ? "qa.numberPlaceholder" : "qa.writtenPlaceholder")}
             value={response.freeText} onChange={(event) => setResponse((prev) => ({ ...prev, freeText: event.target.value }))} />
         </div>
       )}

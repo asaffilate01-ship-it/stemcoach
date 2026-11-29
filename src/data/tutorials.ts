@@ -32,6 +32,8 @@ export interface TutorialCheckpoint {
   tolerance?: number;
   /** Opt-in required unit, with tolerance expressed in this unit. */
   unit?: StudyUnit;
+  /** Opt-in exact integer polynomial equivalence for short-text questions. */
+  polynomial?: boolean;
   pairs?: Array<{ left: string; right: string }>;
   hint?: string;
   /** Learner-facing fill-in fields. Answer keys are displayed only after reveal. */
