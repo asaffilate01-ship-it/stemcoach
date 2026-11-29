@@ -17,3 +17,15 @@ describe("explicit unit-aware formative assessment", () => {
     expect(numericalAnswerMatches("1 m", "1")).toBe(false);
   });
 });
+
+import { emptyResponse, isCorrectResponse, displayAnswer, inspectQuestion } from "@/lib/qaEngine";
+import type { TutorialCheckpoint } from "@/data/tutorials";
+it("grades an opted-in question without changing legacy numeric grading", () => {
+  const q: TutorialCheckpoint = {question: "What is the length in metres?", options: [], answer: "1", explanation: "One metre equals one hundred centimetres.", format: "numeric", unit: "m"};
+  expect(inspectQuestion(q)).toEqual([]);
+  expect(displayAnswer(q)).toBe("1 m");
+  expect(isCorrectResponse(q, {...emptyResponse(q), freeText: "100 cm"})).toBe(true);
+  expect(isCorrectResponse(q, {...emptyResponse(q), freeText: "1"})).toBe(false);
+  const legacy = {...q, unit: undefined};
+  expect(isCorrectResponse(legacy, {...emptyResponse(legacy), freeText: "1"})).toBe(true);
+});
