@@ -33,6 +33,8 @@ function TeacherWorkspace() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [showCreate, setShowCreate] = useState(false);
+  const [classSearch, setClassSearch] = useState("");
+  const [reportClass, setReportClass] = useState<string | null>(null);
   const [selectedInstitutionId, setSelectedInstitutionId] = useState("");
   const [showAssign, setShowAssign] = useState<string | null>(null);
   const [showLearningPath, setShowLearningPath] = useState<string | null>(null);
@@ -233,6 +235,9 @@ function TeacherWorkspace() {
     onError: (error: Error) => toast({ title: t("common.error"), description: error.message, variant: "destructive" }),
   });
 
+  const visibleClasses = classes.filter(row => [row.name, row.subject, row.curriculum, t(`subjects.names.${row.subject}`)].some(value => value.toLocaleLowerCase().includes(classSearch.trim().toLocaleLowerCase())));
+  const reportPaths = learningPaths.filter(row => !reportClass || row.class_id === reportClass);
+  const reportAssignments = assignments.filter(row => !reportClass || row.class_id === reportClass);
   const classById = useMemo(() => new Map(classes.map((classroom) => [classroom.id, classroom])), [classes]);
   const tutorialById = useMemo(() => new Map(tutorials.map((tutorial) => [tutorial.id, tutorial])), []);
 
@@ -276,9 +281,9 @@ function TeacherWorkspace() {
     <div className="min-h-screen bg-background">
       <AppHeader />
       <PageTransition>
-        <main id="main-content" className="container mx-auto px-4 py-8 pb-28">
-          <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div><div className="stem-label mb-2">{t("teacherDashboard.label")}</div><h1 className="stem-heading text-3xl">{t("teacherDashboard.title")}</h1><p className="mt-2 max-w-2xl text-sm text-muted-foreground">{t("teacherDashboard.description")}</p></div>
+        <main id="main-content" className="mx-auto w-full max-w-[1440px] px-4 py-6 pb-28 sm:px-6 xl:px-10">
+          <div className="mb-6 flex flex-col gap-4 rounded-2xl border border-slate-700 bg-slate-900 p-5 text-white sm:flex-row sm:items-center sm:justify-between md:p-7">
+            <div><div className="mb-2 text-xs font-semibold uppercase tracking-widest text-blue-200">{t("teacherDashboard.label")}</div><h1 className="text-2xl font-bold sm:text-3xl">{t("teacherDashboard.title")}</h1><p className="mt-2 max-w-2xl text-sm text-slate-200">{t("teacherDashboard.description")}</p></div>
             <Button onClick={() => setShowCreate((current) => !current)} className="gap-2 rounded-xl"><Plus className="h-4 w-4" /> {t("teacherDashboard.createClass")}</Button>
           </div>
 
@@ -306,18 +311,22 @@ function TeacherWorkspace() {
             </motion.div>
           )}
 
+          <div className="mb-4 grid grid-cols-3 gap-2 sm:gap-4">
+            {[[de?"Klassen":"Classes",classes.length],[de?"Aufgaben":"Assignments",assignments.length],[de?"Lernpfade":"Learning paths",learningPaths.length]].map(([label,count])=><div key={label} className="min-w-0 rounded-xl border bg-card p-3 sm:p-4"><p className="break-words text-xs text-muted-foreground">{label}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{count}</p></div>)}
+          </div>
+          {classes.length > 0 && <div className="mb-4 flex flex-wrap items-end gap-3"><div className="w-full max-w-md"><Label htmlFor="teacher-class-search">{de?"Klassen suchen":"Search classes"}</Label><Input id="teacher-class-search" value={classSearch} onChange={e=>setClassSearch(e.target.value)} maxLength={120} className="mt-1 min-h-11" /></div><p role="status" className="text-xs text-muted-foreground">{visibleClasses.length}/{classes.length}</p></div>}
           {classes.length === 0 ? (
             <div className="stem-card rounded-xl p-8 text-center"><Users className="mx-auto mb-4 h-10 w-10 text-muted-foreground" /><h2 className="mb-2 font-semibold">{t("teacherDashboard.noClasses")}</h2><p className="text-sm text-muted-foreground">{t("teacherDashboard.noClassesDescription")}</p></div>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {classes.map((classroom, index) => {
+              {visibleClasses.map((classroom, index) => {
                 const availableTutorials = tutorials.filter((tutorial) => tutorial.subject === classroom.subject);
                 return (
                   <motion.article key={classroom.id} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * 0.06 }} className="stem-card rounded-xl p-6">
                     <div className="mb-3 flex items-center justify-between"><BookOpen className="h-5 w-5 text-primary" /><button onClick={() => void copyCode(classroom.join_code)} className="flex items-center gap-1 rounded-lg bg-muted px-2 py-1 text-xs font-mono text-muted-foreground hover:text-foreground"><Copy className="h-3 w-3" />{classroom.join_code}</button></div>
                     <h2 className="mb-1 font-semibold">{classroom.name}</h2><p className="text-sm text-muted-foreground">{t(`subjects.names.${classroom.subject}`)} · {classroom.curriculum}</p>
                     <div className="mt-4 flex flex-wrap gap-2">
-                      <Button variant="outline" size="sm" onClick={() => document.getElementById("learning-path-progress")?.scrollIntoView({ behavior: "smooth" })} className="gap-1.5 rounded-xl text-xs"><BarChart3 className="h-3 w-3" /> {t("teacherDashboard.analytics")}</Button>
+                      <Button variant="outline" size="sm" onClick={() => { setReportClass(classroom.id); document.getElementById("teacher-class-reports")?.scrollIntoView({ behavior: "auto" }); }} className="gap-1.5 rounded-xl text-xs"><BarChart3 className="h-3 w-3" /> {t("teacherDashboard.analytics")}</Button>
                       <Button variant="outline" size="sm" onClick={() => { setShowLearningPath(null); setShowAssign(classroom.id); }} className="gap-1.5 rounded-xl text-xs"><ClipboardList className="h-3 w-3" /> {t("teacherDashboard.quizAssignment")}</Button>
                       <Button size="sm" onClick={() => openLearningPathForm(classroom.id)} disabled={availableTutorials.length === 0} className="gap-1.5 rounded-xl text-xs"><Route className="h-3 w-3" /> {t("learningPaths.create")}</Button>
                     </div>
@@ -371,10 +380,19 @@ function TeacherWorkspace() {
             </div>
           )}
 
-          {learningPaths.length > 0 && (
+          {classes.length > 0 && visibleClasses.length === 0 && <p role="status" className="rounded-xl border bg-card p-4 text-sm">{de?"Keine passenden Klassen":"No matching classes"}</p>}
+          <section id="teacher-class-reports" className="mt-8 scroll-mt-24 rounded-xl border bg-card p-4">
+            <Label htmlFor="teacher-report-class">{de?"Berichte nach Klasse":"Reports by class"}</Label>
+            <select id="teacher-report-class" className="mt-2 block min-h-11 w-full max-w-md rounded-lg border bg-background px-3 text-sm" value={reportClass || ""} onChange={e=>setReportClass(e.target.value || null)}>
+              <option value="">{de?"Alle Klassen":"All classes"}</option>
+              {classes.map(row=><option key={row.id} value={row.id}>{row.name}</option>)}
+            </select>
+            {reportPaths.length === 0 && reportAssignments.length === 0 && <p className="mt-3 text-sm text-muted-foreground">{de?"Keine Berichte in dieser Auswahl":"No reports in this selection"}</p>}
+          </section>
+          {reportPaths.length > 0 && (
             <section id="learning-path-progress" className="mt-10 scroll-mt-24">
               <div className="mb-4 flex items-center gap-2"><ListChecks className="h-5 w-5 text-primary" /><h2 className="stem-heading text-xl">{t("learningPaths.progressTitle")}</h2></div>
-              <div className="grid gap-4 lg:grid-cols-2">{learningPaths.map((path) => {
+              <div className="grid gap-4 lg:grid-cols-2">{reportPaths.map((path) => {
                 const pathItems = learningPathItems.filter((item) => item.path_id === path.id);
                 const learnerRows = learningPathProgress.filter((row) => row.path_id === path.id);
                 const completedLearners = learnerRows.filter((row) => row.path_completed).length;
@@ -385,11 +403,11 @@ function TeacherWorkspace() {
             </section>
           )}
 
-          {assignments.length > 0 && (
+          {reportAssignments.length > 0 && (
             <section className="mt-10">
               <h2 className="mb-4 stem-heading text-xl">{t("teacherDashboard.recentAssignments")}</h2>
               <div className="grid gap-4 lg:grid-cols-2">
-                {assignments.slice(0, 10).map((assignment) => {
+                {reportAssignments.slice(0, 10).map((assignment) => {
                   const results = assignmentResults.filter((result) => result.assignment_id === assignment.id);
                   const report=assignmentReport(results);
                   const completedCount=report.completed,averageScore=report.average;
