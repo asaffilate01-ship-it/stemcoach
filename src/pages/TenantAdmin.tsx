@@ -13,6 +13,11 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 
 export default function TenantAdmin() {
+  const {user, loading} = useAuth();
+  return !loading && user ? <InstitutionWorkspace key={user.id} /> : <div role="status">Verifying account…</div>;
+}
+
+function InstitutionWorkspace() {
   useDocumentTitle("Institution Admin");
   const { user } = useAuth();
   const { toast } = useToast();
@@ -20,10 +25,10 @@ export default function TenantAdmin() {
   const [tab, setTab] = useState<"branding" | "members" | "teachers" | "reports" | "settings">("members");
 
   // Fetch tenant where user is admin
-  const { data: membership, isLoading: membershipLoading, error: membershipError } = useQuery({
+  const { data: membership, isLoading: membershipLoading, error: membershipError, refetch: retryMembership } = useQuery({
     queryKey: ["my-tenant-membership", user?.id],
     queryFn: async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("tenant_members")
         .select("*, tenants(*)")
         .eq("user_id", user!.id)
@@ -31,24 +36,26 @@ export default function TenantAdmin() {
         .eq("status", "approved")
         .limit(1)
         .maybeSingle();
+      if (error) throw error;
       return data;
     },
     enabled: !!user,
   });
 
-  const tenant = membership?.tenants as any;
+  const tenant = !membershipError ? membership?.tenants as any : null;
 
   // Fetch members
-  const { data: members = [] } = useQuery({
-    queryKey: ["tenant-members", tenant?.id],
+  const { data: members = [], isLoading: membersLoading, error: membersError, refetch: retryMembers } = useQuery({
+    queryKey: ["tenant-members", user?.id, tenant?.id],
     queryFn: async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("tenant_members")
         .select("*")
         .eq("tenant_id", tenant.id)
         .order("joined_at", { ascending: false });
 
-      if (!data?.length) return [];
+      if (error || !Array.isArray(data)) throw error || new Error("Membership records unavailable");
+      if (!data.length) return [];
 
       const userIds = data.map(m => m.user_id);
       const { data: profiles } = await supabase.rpc("get_display_names", { _user_ids: userIds });
@@ -69,7 +76,7 @@ export default function TenantAdmin() {
       if (error) throw error;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["tenant-members"] });
+      queryClient.invalidateQueries({ queryKey: ["tenant-members", user?.id, tenant?.id] });
       toast({ title: "Member updated" });
     },
     onError: (error: Error) => toast({ title: "Approval failed", description: error.message, variant: "destructive" }),
@@ -113,8 +120,8 @@ export default function TenantAdmin() {
   const approvedMembers = members.filter((m: any) => m.status === "approved");
   const approvedStudents = approvedMembers.filter((m: any) => m.role === "student").length;
   const approvedTeachers = approvedMembers.filter((m: any) => m.role === "teacher").length;
-  const maxStudents = Number(tenant?.max_students ?? 50);
-  const availableSeats = Math.max(0, maxStudents - approvedStudents);
+  const maxStudents = typeof tenant?.max_students === "number" && Number.isSafeInteger(tenant.max_students) && tenant.max_students >= 0 ? tenant.max_students : null;
+  const availableSeats = maxStudents === null ? null : Math.max(0, maxStudents - approvedStudents);
   const inviteLink = tenant
     ? `${window.location.origin}/join-institution?code=${encodeURIComponent(tenant.slug)}`
     : "";
@@ -123,7 +130,7 @@ export default function TenantAdmin() {
     return <div className="min-h-screen bg-background"><AppHeader /><main className="container mx-auto px-4 py-20 text-center text-muted-foreground">Loading institution…</main></div>;
   }
 
-  if (!tenant) {
+  if (membershipError || !tenant) {
     return (
       <div className="min-h-screen bg-background">
         <AppHeader />
@@ -131,36 +138,38 @@ export default function TenantAdmin() {
           <Building2 className="mx-auto mb-4 h-12 w-12 text-muted-foreground/30" />
           <h2 className="stem-heading mb-2 text-2xl">No Institution Found</h2>
           <p className="text-muted-foreground">{membershipError ? "Unable to load institution membership. Please retry." : "Only an approved institution administrator can access this panel."}</p>
+          {membershipError && <Button className="mt-4" onClick={()=>void retryMembership()}>Retry</Button>}
         </main>
       </div>
     );
   }
 
+  if (membersLoading || membersError) return <div className="min-h-screen bg-background"><AppHeader/><main id="main-content" className="mx-auto max-w-3xl p-6"><section role={membersError?"alert":"status"} className="rounded-xl border bg-card p-6">{membersError?"Institution membership records could not be verified.":"Loading institution members…"}{membersError&&<Button className="ml-3" onClick={()=>void retryMembers()}>Retry</Button>}</section></main></div>;
   return (
     <div className="min-h-screen bg-background">
       <AppHeader />
-      <main className="container mx-auto px-4 py-8">
-        <div className="mb-6">
-          <div className="stem-label mb-2">Institution Admin</div>
-          <h1 className="stem-heading text-3xl">{tenant.name}</h1>
-          <p className="text-sm text-muted-foreground">Slug: {tenant.slug} · Plan: {tenant.plan}</p>
-          <Button variant="outline" size="sm" className="mt-4 gap-2" onClick={() => {
+      <main id="main-content" className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 xl:px-10">
+        <div className="mb-6 rounded-2xl border border-slate-700 bg-slate-900 p-5 text-white sm:p-7">
+          <div className="mb-2 text-xs font-semibold uppercase tracking-widest text-blue-200">Institution Admin</div>
+          <h1 className="text-2xl font-bold sm:text-3xl">{tenant.name}</h1>
+          <p className="text-sm text-slate-200">Slug: {tenant.slug} · Plan: {tenant.plan}</p>
+          <Button size="sm" className="mt-4 min-h-11 gap-2" onClick={() => {
             void navigator.clipboard.writeText(inviteLink)
               .then(() => toast({ title: "Invitation link copied", description: "Share this link with students to request access." }))
               .catch(() => toast({ title: "Unable to copy", description: inviteLink, variant: "destructive" }));
           }}>
             <Copy className="h-4 w-4" /> Copy student invitation link
           </Button>
-          <p className="mt-2 max-w-3xl text-xs text-muted-foreground">
+          <p className="mt-2 max-w-3xl text-xs text-slate-200">
             For SchoolDash or UniPathway, give this link only to your authorised school or centre operator for manual connection verification.
             It creates a pending learner request; it does not provide single sign-on, paid access or automatic learner data transfer.
           </p>
         </div>
 
         <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="stem-card rounded-xl p-4"><p className="text-xs text-muted-foreground">Approved students</p><p className="mt-1 text-2xl font-bold">{approvedStudents} / {maxStudents}</p></div>
-          <div className="stem-card rounded-xl p-4"><p className="text-xs text-muted-foreground">Pending student requests</p><p className="mt-1 text-2xl font-bold">{pendingMembers.length}</p></div>
-          <div className="stem-card rounded-xl p-4"><p className="text-xs text-muted-foreground">Available student seats</p><p className="mt-1 text-2xl font-bold">{availableSeats}</p></div>
+          <div className="stem-card rounded-xl p-4"><p className="text-xs text-muted-foreground">Approved students</p><p className="mt-1 text-2xl font-bold">{approvedStudents} / {maxStudents ?? "Unavailable"}</p></div>
+          <div className="stem-card rounded-xl p-4"><p className="text-xs text-muted-foreground">Pending member requests</p><p className="mt-1 text-2xl font-bold">{pendingMembers.length}</p></div>
+          <div className="stem-card rounded-xl p-4"><p className="text-xs text-muted-foreground">Available student seats</p><p className="mt-1 text-2xl font-bold">{availableSeats ?? "Unavailable"}</p></div>
           <div className="stem-card rounded-xl p-4"><p className="text-xs text-muted-foreground">Approved teachers</p><p className="mt-1 text-2xl font-bold">{approvedTeachers}</p></div>
         </div>
 
@@ -176,6 +185,7 @@ export default function TenantAdmin() {
             <button
               key={t.key}
               onClick={() => setTab(t.key)}
+              aria-pressed={tab === t.key}
               className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium transition-all ${
                 tab === t.key ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"
               }`}
@@ -196,13 +206,13 @@ export default function TenantAdmin() {
                 </h3>
                 <div className="space-y-2">
                   {pendingMembers.map((m: any) => (
-                    <div key={m.id} className="stem-card flex items-center justify-between rounded-xl px-5 py-3">
+                    <div key={m.id} className="rounded-xl border bg-card flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                       <div>
                         <div className="text-sm font-semibold">{m.display_name}</div>
                         <div className="text-xs text-muted-foreground">Requested: {new Date(m.joined_at).toLocaleDateString()} · Role: {m.role}</div>
                       </div>
                       <div className="flex gap-2">
-                        <Button size="sm" disabled={approveMember.isPending || (availableSeats === 0 && m.role === "student")} onClick={() => approveMember.mutate({ memberId: m.id, approve: true })} className="gap-1 rounded text-xs">
+                        <Button size="sm" disabled={approveMember.isPending || ((availableSeats === null || availableSeats === 0) && m.role === "student")} onClick={() => approveMember.mutate({ memberId: m.id, approve: true })} className="gap-1 rounded text-xs">
                           <CheckCircle2 className="h-3 w-3" /> Approve
                         </Button>
                         <Button size="sm" variant="outline" disabled={approveMember.isPending} onClick={() => approveMember.mutate({ memberId: m.id, approve: false })} className="gap-1 rounded text-xs">
@@ -220,7 +230,7 @@ export default function TenantAdmin() {
               <h3 className="mb-3 text-lg font-semibold">Active Members ({approvedMembers.length})</h3>
               <div className="space-y-2">
                 {approvedMembers.map((m: any) => (
-                  <div key={m.id} className="stem-card flex items-center justify-between rounded-xl px-5 py-3">
+                  <div key={m.id} className="rounded-xl border bg-card flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                     <div>
                       <div className="text-sm font-semibold">{m.display_name}</div>
                       <div className="text-xs text-muted-foreground capitalize">{m.role} · Joined {new Date(m.joined_at).toLocaleDateString()}</div>
