@@ -71,7 +71,7 @@ export default function Dashboard() {
     <div className="min-h-screen bg-background flex flex-col">
       <AppHeader />
       <PageTransition>
-        <main id="main-content" className="container mx-auto px-4 py-5 pb-28 flex-1 md:py-8">
+        <main id="main-content" className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 pb-28 sm:px-6 md:py-8 xl:px-10">
           {/* Welcome header with STEMCoach */}
           <motion.div
             initial={{ opacity: 0, y: 8 }}
@@ -111,15 +111,15 @@ export default function Dashboard() {
           </motion.div>
 
           {/* One evidence-based next action before secondary navigation and scores. */}
-          <section aria-labelledby="next-step-title" className="stem-card mb-5 flex flex-col gap-4 rounded-2xl p-5 md:mb-8 md:flex-row md:items-center md:justify-between md:p-6">
+          <section aria-labelledby="next-step-title" className="mb-5 flex flex-col gap-5 rounded-2xl border border-slate-700 bg-slate-900 p-5 text-white md:mb-8 md:flex-row md:items-center md:justify-between md:p-7">
             <div className="max-w-2xl">
-              <p className="stem-label">{t("dashboard.nextStep")}</p>
+              <p className="text-xs font-semibold uppercase tracking-widest text-blue-200">{t("dashboard.nextStep")}</p>
               <h2 id="next-step-title" className="mt-2 text-xl font-bold">
                 {suggestedFocus
                   ? t("dashboard.revisitTopic", { topic: suggestedFocus.topic })
                   : t("dashboard.shortPractice")}
               </h2>
-              <p className="mt-2 text-sm text-muted-foreground">
+              <p className="mt-2 text-sm text-slate-200">
                 {suggestedFocus
                   ? t("dashboard.revisitDescription", { attempts: suggestedFocus.total })
                   : t("dashboard.shortPracticeDescription")}
@@ -144,9 +144,9 @@ export default function Dashboard() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: i * 0.05 }}
                   onClick={() => navigate(action.to)}
-                  className="group stem-card flex min-h-14 min-w-0 items-center gap-2 rounded-xl px-3 py-2.5 text-left sm:gap-3 sm:p-3 focus-visible:ring-2 focus-visible:ring-ring"
+                  className="group flex min-h-16 min-w-0 items-center gap-3 rounded-xl border bg-card px-3 py-3 text-left transition-colors hover:border-primary/40 hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring sm:p-4"
                 >
-                  <Icon3D icon={action.icon} variant={action.variant} size="md" />
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><action.icon className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" /></span>
                   <span className="min-w-0 break-words text-xs font-semibold sm:text-sm">{action.label}</span>
                   <ArrowRight className="ml-auto h-3 w-3 text-muted-foreground/0 transition-all duration-300 group-hover:text-muted-foreground/60 group-hover:translate-x-0.5 hidden sm:block" />
                 </motion.button>
