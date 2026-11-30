@@ -16,3 +16,13 @@ describe("role-aware mobile workspace navigation",()=>{
   expect(isWorkspacePath("/teacher-invitation","/teacher")).toBe(false);
  });
 });
+
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+it("keeps header and mobile account destinations on the shared role-aware resolver",()=>{
+ const header=readFileSync(resolve(process.cwd(),"src/components/layout/AppHeader.tsx"),"utf8");
+ const mobile=readFileSync(resolve(process.cwd(),"src/components/layout/MobileBottomNav.tsx"),"utf8");
+ for(const source of [header,mobile]) expect(source).toContain("workspaceDestination(roles)");
+ expect(header).toContain("navigate(workspace.to)");
+ expect(header).not.toContain('onClick={() => navigate("/dashboard")}');
+});
