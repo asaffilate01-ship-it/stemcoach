@@ -17,7 +17,14 @@ export type TutorialQuestionFormat = "single" | "multiple" | "true-false" | "num
 export type DiagramKind = "right-triangle" | "cell" | "water-cycle" | "circuit";
 export interface DiagramMarker { id: string; x: number; y: number; answer: string; }
 export interface LabelledDiagram { kind: DiagramKind; markers: DiagramMarker[]; }
-export interface FillBlank { id: string; prompt: string; answer: string; acceptedAnswers?: string[]; }
+export interface FillBlank {
+  id: string;
+  prompt: string;
+  answer: string;
+  acceptedAnswers?: string[];
+  /** Opt-in step-specific exact grading; ordinary blanks retain text matching. */
+  grading?: { kind: "numeric"; tolerance?: number; unit?: StudyUnit } | { kind: "polynomial" };
+}
 
 export interface TutorialCheckpoint {
   question: string;

@@ -1,6 +1,6 @@
 import { parsePoint, pointMatches } from "./coordinatePractice";
 import { polynomialEquivalent, parsePolynomial } from "./polynomialPractice";
-import type { TutorialCheckpoint, TutorialQuestionFormat } from "@/data/tutorials";
+import type { FillBlank, TutorialCheckpoint, TutorialQuestionFormat } from "@/data/tutorials";
 import { numericalAnswerMatches, parseNumericalLiteral, quantityAnswerMatches, isStudyUnit } from "./numericalPractice";
 
 export interface QuestionResponse {
@@ -24,6 +24,34 @@ export function normaliseWrittenAnswer(value: string): string {
     return code !== 0x0640 && code !== 0x0670 && (code < 0x064b || code > 0x065f);
   }).join("");
   return withoutOptionalMarks.trim().replace(/\s+/g, " ").replace(/[.!?]+$/, "").toLocaleLowerCase();
+}
+
+/** Each authored step is checked independently; only complete, correct sets pass. */
+export function gradeBlank(blank: FillBlank, value: string): boolean {
+  if (!value.trim()) return false;
+  const rule = blank.grading;
+  if (rule?.kind === "numeric") return rule.unit === undefined
+    ? numericalAnswerMatches(value, blank.answer, rule.tolerance ?? 0)
+    : quantityAnswerMatches(value, blank.answer, rule.unit, rule.tolerance ?? 0);
+  if (rule?.kind === "polynomial") return polynomialEquivalent(value, blank.answer);
+  if (rule !== undefined) return false;
+  return [blank.answer, ...(blank.acceptedAnswers || [])]
+    .some(answer => normaliseWrittenAnswer(answer) === normaliseWrittenAnswer(value));
+}
+
+export function validBlankGrading(blank: FillBlank): boolean {
+  const rule = blank.grading;
+  if (rule === undefined) return true;
+  if (blank.acceptedAnswers?.length) return false;
+  if (rule.kind === "polynomial") return parsePolynomial(blank.answer) !== null;
+  return rule.kind === "numeric" && parseNumericalLiteral(blank.answer) !== null &&
+    Number.isFinite(rule.tolerance ?? 0) && (rule.tolerance ?? 0) >= 0 &&
+    (rule.unit === undefined || isStudyUnit(rule.unit));
+}
+
+export function blankDisplayAnswer(blank: FillBlank): string {
+  return blank.grading?.kind === "numeric" && blank.grading.unit
+    ? blank.answer + " " + blank.grading.unit : blank.answer;
 }
 
 export function hasResponse(question: TutorialCheckpoint, response: QuestionResponse): boolean {
@@ -72,9 +100,7 @@ export function isCorrectResponse(question: TutorialCheckpoint, response: Questi
     case "matching":
       return Boolean(question.pairs?.every((pair) => response.matches[pair.left] === pair.right));
     case "fill-blanks":
-      return Boolean(question.blanks?.every((blank) =>
-        [blank.answer, ...(blank.acceptedAnswers || [])]
-          .some((answer) => normaliseWrittenAnswer(answer) === normaliseWrittenAnswer(response.matches[blank.id] || ""))));
+      return Boolean(question.blanks?.every(blank => validBlankGrading(blank) && gradeBlank(blank, response.matches[blank.id] || "")));
     case "diagram-label":
       return Boolean(question.diagram?.markers.every((marker) => response.matches[marker.id] === marker.answer));
     default:
@@ -93,7 +119,7 @@ export function displayAnswer(question: TutorialCheckpoint): string {
     case "matching":
       return (question.pairs || []).map((pair) => pair.left + " → " + pair.right).join("; ");
     case "fill-blanks":
-      return (question.blanks || []).map((blank) => blank.prompt + ": " + blank.answer).join("; ");
+      return (question.blanks || []).map((blank) => blank.prompt + ": " + blankDisplayAnswer(blank)).join("; ");
     case "diagram-label":
       return (question.diagram?.markers || []).map((marker) => marker.id + ": " + marker.answer).join("; ");
     default:
@@ -144,7 +170,7 @@ export function inspectQuestion(question: TutorialCheckpoint): string[] {
     if (blanks.length < 2 || blanks.length > 5 || question.options.length !== 0 ||
       new Set(blanks.map((blank) => blank.id)).size !== blanks.length ||
       blanks.some((blank) => !/^[a-z0-9-]{1,24}$/.test(blank.id) ||
-        blank.prompt.trim().length < 5 || !blank.answer.trim()))
+        blank.prompt.trim().length < 5 || !blank.answer.trim() || !validBlankGrading(blank)))
       issues.push("fill-in answer key invalid");
   }
   if (format === "diagram-label") {

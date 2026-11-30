@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { TutorialCheckpoint } from "@/data/tutorials";
-import { displayAnswer, emptyResponse, getQuestionFormat, hasResponse, isCorrectResponse } from "@/lib/qaEngine";
+import { blankDisplayAnswer, gradeBlank, displayAnswer, emptyResponse, getQuestionFormat, hasResponse, isCorrectResponse } from "@/lib/qaEngine";
 
 interface Props {
   question: TutorialCheckpoint;
@@ -181,10 +181,14 @@ export function QuestionInteraction({ question, questionId, speechLanguage = "en
               <label className="mb-1 block text-sm font-medium" htmlFor={questionId + "-blank-" + blank.id}>{blank.prompt}</label>
               <Input id={questionId + "-blank-" + blank.id} type="text" autoComplete="off"
                 maxLength={120} disabled={revealed} value={response.matches[blank.id] || ""}
-                placeholder={t("qa.fillBlankPlaceholder")}
+                placeholder={blank.grading?.kind === "polynomial" ? "2*x + 1" : blank.grading?.kind === "numeric" && blank.grading.unit ? "0 " + blank.grading.unit : t("qa.fillBlankPlaceholder")}
                 onChange={(event) => setResponse((previous) => ({
                   ...previous, matches: { ...previous.matches, [blank.id]: event.target.value },
                 }))} />
+              {revealed && blank.grading && <p className="mt-1 text-xs" role="status">
+                {response.matches[blank.id]?.trim() && <span className="font-semibold">{t(gradeBlank(blank, response.matches[blank.id]) ? "qa.correct" : "qa.incorrect")} · </span>}
+                {t("qa.correctAnswer")}: {blankDisplayAnswer(blank)}
+              </p>}
             </div>
           ))}
         </div>
