@@ -20,6 +20,12 @@ type InstitutionMembership = {
 };
 
 export default function EducationConnections() {
+  const { user, loading } = useAuth();
+  if (loading || !user) return <div className="min-h-screen bg-background"><AppHeader/><main id="main-content" role="status" className="mx-auto max-w-5xl px-4 py-8">Loading your learning records…</main></div>;
+  return <EducationConnectionsWorkspace key={user.id} />;
+}
+
+function EducationConnectionsWorkspace() {
   useDocumentTitle("School & Tuition Connections");
   const { user } = useAuth();
   const [membership, setMembership] = useState<InstitutionMembership[]>([]);
@@ -91,7 +97,7 @@ export default function EducationConnections() {
   return (
     <div className="min-h-screen bg-background">
       <AppHeader />
-      <main className="container mx-auto max-w-5xl px-4 py-8">
+      <main id="main-content" className="container mx-auto max-w-5xl px-4 py-8">
         <div className="mb-7">
           <div className="stem-label mb-2">Education connections</div>
           <h1 className="stem-heading text-3xl">School & Tuition Connections</h1>
