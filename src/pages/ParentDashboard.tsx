@@ -19,7 +19,8 @@ const copy={
 };
 function ParentWorkspace({accountId}:{accountId:string}){
   const {i18n}=useTranslation(),{toast}=useToast();
-  const c=copy[i18n.resolvedLanguage?.startsWith("de")?"de":"en"];
+  const de=i18n.resolvedLanguage?.startsWith("de");
+  const c=copy[de?"de":"en"];
   useDocumentTitle(c.title);
   const links=useApprovedChildren(accountId);
   const [selected,setSelected]=useState<string|null>(null),[email,setEmail]=useState(""),[sending,setSending]=useState(false);
@@ -40,19 +41,19 @@ function ParentWorkspace({accountId}:{accountId:string}){
   };
   const stats=summary.data?.stats,accuracy=recordedAccuracy(stats??null);
   const metrics=[[c.questions,stats?.total_questions],[c.accuracy,accuracy===null?null:accuracy+"%"],[c.streak,stats?.streak],[c.longest,stats?.longest_streak],[c.xp,stats?.xp],[c.level,stats?.level],[c.badges,summary.data?.badges],[c.certificates,summary.data?.certificates]] as const;
-  return <div className="min-h-screen bg-background"><AppHeader/><PageTransition><main id="main-content" className="container mx-auto max-w-6xl px-4 py-6 pb-28 sm:py-10">
-    <header className="mb-5"><h1 className="text-2xl font-bold sm:text-3xl">{c.title}</h1><p className="mt-2 text-sm text-muted-foreground">{c.intro}</p></header>
+  return <div className="min-h-screen bg-background"><AppHeader/><PageTransition><main id="main-content" className="mx-auto w-full max-w-[1200px] px-4 py-6 pb-28 sm:px-6 sm:py-10 xl:px-10">
+    <header className="mb-5 rounded-2xl border border-slate-700 bg-slate-900 p-5 text-white sm:p-7"><p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-blue-200"><ShieldCheck className="h-4 w-4" aria-hidden="true"/>{de?"Geschützter Zugang":"Consent-based access"}</p><h1 className="text-2xl font-bold sm:text-3xl">{c.title}</h1><p className="mt-2 max-w-2xl text-sm text-slate-200">{c.intro}</p></header>
     <section className="mb-5 rounded-2xl border bg-card p-4 sm:p-6"><h2 className="flex items-center gap-2 font-semibold"><Link2 className="h-5 w-5 text-primary" aria-hidden="true"/>{c.link}</h2>
       <form className="mt-3 space-y-2" onSubmit={e=>{e.preventDefault();void request();}}><Label htmlFor="child-email">{c.email}</Label><div className="flex flex-col gap-2 sm:flex-row"><Input id="child-email" type="email" maxLength={254} required value={email} onChange={e=>setEmail(e.target.value)} disabled={sending} className="min-h-11 max-w-md"/><Button type="submit" disabled={sending||!email.trim()} className="min-h-11">{sending?c.sending:c.send}</Button></div></form><p className="mt-2 text-xs text-muted-foreground">{c.consent}</p>
     </section>
     <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h2 className="flex items-center gap-2 text-lg font-semibold"><Users className="h-5 w-5 text-primary" aria-hidden="true"/>{c.choose}</h2><Button type="button" variant="outline" onClick={links.retry} disabled={links.loading} className="min-h-11 gap-2"><RefreshCw className="h-4 w-4" aria-hidden="true"/>{c.refresh}</Button></div>
     {links.loading?<p role="status" className="rounded-xl border bg-card p-4">{c.loading}</p>:links.error?<div role="alert" className="rounded-xl border bg-card p-4"><p>{c.error}</p><Button onClick={links.retry} className="mt-3 min-h-11">{c.retry}</Button></div>:!children.length?<section className="rounded-xl border bg-card p-6"><h3 className="font-semibold">{c.empty}</h3><p className="mt-2 text-sm text-muted-foreground">{c.emptyDetail}</p></section>:<>
-      <div className="mb-5 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3" role="group" aria-label={c.choose}>{children.map((child,index)=><button key={child.id} type="button" aria-pressed={active?.id===child.id} onClick={()=>setSelected(child.id)} className={`min-h-11 break-words rounded-xl border p-3 text-left font-semibold focus-visible:ring-2 focus-visible:ring-ring ${active?.id===child.id?"border-primary bg-primary/5":"bg-card"}`}>{child.name||c.student+" "+(index+1)}</button>)}</div>
+      <div className="mb-5 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3" role="group" aria-label={c.choose}>{children.map((child,index)=><button key={child.id} type="button" aria-pressed={active?.id===child.id} onClick={()=>setSelected(child.id)} className={`min-h-14 break-words rounded-xl border p-4 text-left font-semibold focus-visible:ring-2 focus-visible:ring-ring ${active?.id===child.id?"border-primary bg-primary/5":"bg-card"}`}>{child.name||c.student+" "+(index+1)}</button>)}</div>
       {links.data?.namesUnavailable&&<p className="mb-2 text-xs text-muted-foreground">{c.names}</p>}
       {links.data?.capped&&<p className="mb-2 text-xs text-muted-foreground">{c.capped}</p>}
       {summary.loading?<p role="status" className="rounded-xl border bg-card p-4">{c.summaryLoading}</p>:summary.error?<section role="alert" className="rounded-xl border bg-card p-4"><p>{c.summaryError}</p><Button onClick={links.retry} className="mt-3 min-h-11">{c.refresh}</Button></section>:summary.data&&<section aria-label={c.summary} className="rounded-2xl border bg-card p-4 sm:p-6"><div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h2 className="flex items-center gap-2 text-lg font-semibold"><ShieldCheck className="h-5 w-5 text-primary" aria-hidden="true"/>{c.summary}</h2><Button variant="outline" onClick={summary.retry} className="min-h-11">{c.retry}</Button></div>
         {!stats&&<p role="status" className="mb-3 text-sm text-muted-foreground">{c.partial}</p>}
-        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">{metrics.map(([label,value])=><div key={label} className="min-w-0 rounded-xl border bg-background p-3"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-2 break-words font-semibold tabular-nums text-lg">{value??c.unavailable}</dd></div>)}</dl>
+        <dl className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 lg:grid-cols-4">{metrics.map(([label,value])=><div key={label} className="min-w-0 rounded-xl border bg-background p-4"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-2 break-words font-semibold tabular-nums text-lg">{value??c.unavailable}</dd></div>)}</dl>
         <p className="mt-4 text-sm text-muted-foreground">{c.last}: {stats?.last_active_date??c.unavailable}</p><p className="mt-2 text-xs text-muted-foreground">{c.awardsNotice}</p><p className="mt-2 text-xs text-muted-foreground">{c.notice}</p>
       </section>}
     </>}
