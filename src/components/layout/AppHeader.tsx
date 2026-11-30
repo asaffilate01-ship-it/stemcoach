@@ -25,6 +25,7 @@ import { normalizeLanguage } from "@/i18n/language";
 import type { SupportedLanguage } from "@/i18n/language";
 import { supabase } from "@/integrations/supabase/client";
 import { canShowNavItem } from "@/lib/navAccess";
+import { workspaceDestination, isWorkspacePath } from "@/lib/workspaceNavigation";
 
 interface NavItem {
   to: string;
@@ -185,7 +186,8 @@ export function AppHeader() {
     { label: t("nav.groupRewards"), items: socialItems },
   ].filter(group => group.items.length > 0);
 
-  const isActive = (path: string) => location.pathname === path;
+  const workspace = user && !rolesLoading ? workspaceDestination(roles) : null;
+  const isActive = (path: string) => path === "/" ? location.pathname === "/" || location.pathname === "/home" : isWorkspacePath(location.pathname, path);
 
   const NavLink = ({ item }: { item: NavItem }) => (
     <Link
@@ -200,7 +202,7 @@ export function AppHeader() {
       {item.image ? (
         <MascotAvatar mascot={getCoachStem()} decorative className="h-6 w-6" />
       ) : (
-        <Icon3D icon={item.icon} variant={item.variant || "primary"} size="xs" />
+        <item.icon className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
       )}
       {item.labelKey ? t(item.labelKey) : item.label}
     </Link>
@@ -221,7 +223,7 @@ export function AppHeader() {
         <DropdownMenuContent align="start" className="min-w-[200px]">
           {items.map(item => (
             <DropdownMenuItem key={item.to} onClick={() => navigate(item.to)} className="gap-2.5 py-2">
-              <Icon3D icon={item.icon} variant={item.variant || "primary"} size="xs" />
+              <item.icon className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
               {item.labelKey ? t(item.labelKey) : item.label}
               {item.comingSoon && <span className="ml-auto rounded-full bg-warning/15 px-1.5 py-0.5 text-[9px] font-bold text-warning">{t("nav.soon")}</span>}
             </DropdownMenuItem>
@@ -232,8 +234,8 @@ export function AppHeader() {
   };
 
   return (
-    <header className="sticky top-0 z-50 border-b border-border/20 bg-background/70 backdrop-blur-2xl backdrop-saturate-150 transition-all duration-300">
-      <div className="container mx-auto flex min-h-14 items-center justify-between gap-2 px-3 sm:px-4">
+    <header className="sticky top-0 z-50 border-b border-border bg-card">
+      <div className="mx-auto flex min-h-16 max-w-[1600px] items-center justify-between gap-2 px-3 sm:px-5">
         {/* Logo */}
         <Link to="/home" className="group flex min-w-0 items-center gap-2">
           <img
@@ -279,7 +281,7 @@ export function AppHeader() {
                     <DropdownMenuItem key={item.to} onClick={() => navigate(item.to)}
                       aria-current={isActive(item.to) ? "page" : undefined}
                       className="flex min-h-10 items-center gap-2.5">
-                      <Icon3D icon={item.icon} variant={item.variant || "primary"} size="xs" />
+                      <item.icon className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
                       <span className="min-w-0 flex-1 whitespace-normal">{item.labelKey ? t(item.labelKey) : item.label}</span>
                       {item.comingSoon && <span className="text-xs text-muted-foreground">{t("nav.soon")}</span>}
                     </DropdownMenuItem>
@@ -313,9 +315,9 @@ export function AppHeader() {
               <DropdownMenuContent align="end" className="min-w-[200px]">
                 <DropdownMenuLabel className="text-xs truncate max-w-[200px]">{user.email}</DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => navigate("/dashboard")} className="gap-2.5 py-2">
-                  <Icon3D icon={LayoutDashboard} variant="primary" size="xs" /> {t("nav.dashboard")}
-                </DropdownMenuItem>
+                {workspace && <DropdownMenuItem onClick={() => navigate(workspace.to)} className="gap-2.5 py-2">
+                  <LayoutDashboard className="h-4 w-4" aria-hidden="true" /> {t(workspace.label)}
+                </DropdownMenuItem>}
                 <DropdownMenuItem onClick={() => navigate("/settings")} className="gap-2.5 py-2">
                   <Icon3D icon={Settings} variant="accent" size="xs" /> {t("nav.settings")}
                 </DropdownMenuItem>
