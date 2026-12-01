@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { Link } from "react-router-dom";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { PageTransition } from "@/components/layout/PageTransition";
 import { Button } from "@/components/ui/button";
@@ -37,7 +38,7 @@ function sm2(card: Flashcard, quality: number): Partial<Flashcard> {
   ease_factor = Math.max(1.3, ease_factor + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02)));
 
   const next = new Date();
-  next.setDate(next.getDate() + interval_days);
+  next.setUTCDate(next.getUTCDate() + interval_days);
 
   return {
     ease_factor,
@@ -48,31 +49,53 @@ function sm2(card: Flashcard, quality: number): Partial<Flashcard> {
 }
 
 export default function Flashcards() {
+  const { user, loading } = useAuth();
+  if (loading) return <main id="main-content" role="status" className="p-6">Verifying account…</main>;
+  if (!user) return <div><AppHeader/><main id="main-content" className="mx-auto max-w-xl p-6"><h1 className="text-2xl font-bold">Flashcards</h1><p className="my-3">Sign in to access your own revision cards.</p><Button asChild><Link to="/auth">Sign in</Link></Button></main></div>;
+  return <FlashcardWorkspace key={user.id} accountId={user.id}/>;
+}
+
+function FlashcardWorkspace({accountId}:{accountId:string}) {
   useDocumentTitle("Flashcards");
-  const { user } = useAuth();
   const { toast } = useToast();
   const [cards, setCards] = useState<Flashcard[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [rating, setRating] = useState(false);
+  const busyRef = useRef(false);
+  const activeRef = useRef(true);
+  const requestId = useRef(0);
   const [generating, setGenerating] = useState(false);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [mode, setMode] = useState<"deck" | "review">("deck");
 
-  useEffect(() => {
-    if (!user) return;
-    loadCards();
-  }, [user]);
+  const loadCards = useCallback(async () => {
+    const id = ++requestId.current;
+    setLoading(true);
+    setLoadError(false);
+    try {
+      const { data, error } = await supabase.from("flashcards").select("*")
+        .eq("user_id", accountId).order("next_review", { ascending: true });
+      if (error || !Array.isArray(data)) throw error || new Error("Cards unavailable");
+      if (!activeRef.current || id !== requestId.current) return false;
+      setCards(data as Flashcard[]);
+      setCurrentIdx(0);
+      setFlipped(false);
+      return true;
+    } catch {
+      if (activeRef.current && id === requestId.current) { setCards([]); setLoadError(true); }
+      return false;
+    } finally {
+      if (activeRef.current && id === requestId.current) setLoading(false);
+    }
+  }, [accountId]);
 
-  const loadCards = async () => {
-    if (!user) return;
-    const { data } = await supabase
-      .from("flashcards")
-      .select("*")
-      .eq("user_id", user.id)
-      .order("next_review", { ascending: true });
-    setCards((data as Flashcard[]) || []);
-    setLoading(false);
-  };
+  useEffect(() => {
+    activeRef.current = true;
+    void loadCards();
+    return () => { activeRef.current = false; requestId.current++; };
+  }, [loadCards]);
 
   const dueCards = useMemo(() => {
     const today = new Date().toISOString().slice(0, 10);
@@ -80,15 +103,17 @@ export default function Flashcards() {
   }, [cards]);
 
   const reviewCards = mode === "review" ? dueCards : cards;
-  const currentCard = reviewCards[currentIdx];
+  const currentCard = reviewCards[Math.min(currentIdx, Math.max(0, reviewCards.length - 1))];
 
   const generateFromWrongAnswers = async () => {
-    if (!user) return;
+    if (busyRef.current) return;
+    busyRef.current = true;
     setGenerating(true);
     try {
       const { data: created, error } = await supabase.rpc("create_flashcards_from_mistakes", { _limit: 20 });
       if (error) throw error;
-      await loadCards();
+      if (!await loadCards()) throw new Error("Card list could not be refreshed.");
+      if (!activeRef.current) return;
       const count = Number(created || 0);
       toast(count > 0
         ? { title: `${count} flashcards created!`, description: "Generated securely from your missed questions." }
@@ -96,26 +121,34 @@ export default function Flashcards() {
     } catch (e: any) {
       toast({ title: "Error", description: e.message, variant: "destructive" });
     }
-    setGenerating(false);
+    finally { busyRef.current = false; if (activeRef.current) setGenerating(false); }
   };
 
   const rateCard = async (quality: number) => {
-    if (!currentCard) return;
-    const updates = sm2(currentCard, quality);
-    await supabase
-      .from("flashcards")
-      .update(updates as any)
-      .eq("id", currentCard.id);
-
-    setCards((prev) =>
-      prev.map((c) => (c.id === currentCard.id ? { ...c, ...updates } as Flashcard : c))
-    );
-    setFlipped(false);
-    setCurrentIdx((prev) => {
-      const next = prev + 1;
-      return next >= reviewCards.length ? 0 : next;
-    });
+    if (!currentCard || !flipped || busyRef.current) return;
+    busyRef.current = true;
+    setRating(true);
+    try {
+      const updates = sm2(currentCard, quality);
+      const { data, error } = await supabase.from("flashcards").update(updates as any)
+        .eq("id", currentCard.id).eq("user_id", accountId)
+        .eq("repetitions", currentCard.repetitions).eq("next_review", currentCard.next_review)
+        .eq("ease_factor", currentCard.ease_factor).eq("interval_days", currentCard.interval_days)
+        .select("id").maybeSingle();
+      if (error || data?.id !== currentCard.id) throw new Error("Review could not be confirmed. Refresh your cards before retrying.");
+      if (!activeRef.current) return;
+      setCards(prev => prev.map(card => card.id === currentCard.id ? {...card,...updates} : card));
+      setFlipped(false);
+      setCurrentIdx(prev => mode === "review" ? Math.min(prev, Math.max(0, reviewCards.length - 2)) : (prev + 1) % reviewCards.length);
+    } catch {
+      if (activeRef.current) toast({title:"Review not saved",description:"Refresh your cards before retrying.",variant:"destructive"});
+    } finally {
+      busyRef.current = false;
+      if (activeRef.current) setRating(false);
+    }
   };
+
+  if (loadError) return <div><AppHeader/><main id="main-content" className="mx-auto max-w-xl p-6" role="alert"><h1 className="text-xl font-bold">Flashcards unavailable</h1><p className="my-3">Your cards could not be loaded.</p><Button onClick={()=>void loadCards()}>Retry</Button></main></div>;
 
   if (loading) {
     return (
@@ -130,7 +163,7 @@ export default function Flashcards() {
     <div className="min-h-screen bg-background">
       <AppHeader />
       <PageTransition>
-      <main className="container mx-auto max-w-2xl px-4 py-8">
+      <main id="main-content" className="mx-auto w-full max-w-3xl px-4 py-8">
         <div className="mb-6 flex items-center justify-between">
           <div>
             <div className="stem-label mb-1">Study</div>
@@ -140,7 +173,7 @@ export default function Flashcards() {
             <Button
               size="sm"
               variant={mode === "deck" ? "default" : "outline"}
-              onClick={() => { setMode("deck"); setCurrentIdx(0); setFlipped(false); }}
+              disabled={rating || generating} onClick={() => { setMode("deck"); setCurrentIdx(0); setFlipped(false); }}
               className="rounded-xl"
             >
               All ({cards.length})
@@ -148,7 +181,7 @@ export default function Flashcards() {
             <Button
               size="sm"
               variant={mode === "review" ? "default" : "outline"}
-              onClick={() => { setMode("review"); setCurrentIdx(0); setFlipped(false); }}
+              disabled={rating || generating} onClick={() => { setMode("review"); setCurrentIdx(0); setFlipped(false); }}
               className="rounded-xl"
             >
               Due ({dueCards.length})
@@ -158,7 +191,7 @@ export default function Flashcards() {
 
         <Button
           onClick={generateFromWrongAnswers}
-          disabled={generating}
+          disabled={generating || rating}
           variant="outline"
           className="mb-6 w-full gap-2 rounded-xl"
         >
@@ -194,9 +227,9 @@ export default function Flashcards() {
               )}
             </div>
 
-            <div
+            <button type="button" disabled={rating || generating} aria-label={flipped ? "Show question" : "Reveal answer"}
               onClick={() => setFlipped(!flipped)}
-              className="stem-card cursor-pointer rounded-2xl p-8 text-center transition-all hover:shadow-lg"
+              className="w-full rounded-2xl border bg-card p-8 text-center focus-visible:ring-2 focus-visible:ring-ring"
               style={{ minHeight: 200, perspective: 1000 }}
             >
               <AnimatePresence mode="wait">
@@ -216,7 +249,7 @@ export default function Flashcards() {
                   </p>
                 </motion.div>
               </AnimatePresence>
-            </div>
+            </button>
 
             <p className="mt-2 text-center text-xs text-muted-foreground">
               {flipped ? "Rate your recall below" : "Tap to reveal answer"}
@@ -228,16 +261,16 @@ export default function Flashcards() {
                 animate={{ opacity: 1, y: 0 }}
                 className="mt-4 flex justify-center gap-2"
               >
-                <Button size="sm" variant="outline" onClick={() => rateCard(1)} className="gap-1 rounded-xl border-destructive/30 text-destructive hover:bg-destructive/5">
+                <Button size="sm" variant="outline" disabled={rating || generating} onClick={() => rateCard(1)} className="gap-1 rounded-xl border-destructive/30 text-destructive hover:bg-destructive/5">
                   <X className="h-3.5 w-3.5" /> Again
                 </Button>
-                <Button size="sm" variant="outline" onClick={() => rateCard(3)} className="gap-1 rounded-xl">
+                <Button size="sm" variant="outline" disabled={rating || generating} onClick={() => rateCard(3)} className="gap-1 rounded-xl">
                   Hard
                 </Button>
-                <Button size="sm" variant="outline" onClick={() => rateCard(4)} className="gap-1 rounded-xl border-primary/30 text-primary hover:bg-primary/5">
+                <Button size="sm" variant="outline" disabled={rating || generating} onClick={() => rateCard(4)} className="gap-1 rounded-xl border-primary/30 text-primary hover:bg-primary/5">
                   Good
                 </Button>
-                <Button size="sm" variant="outline" onClick={() => rateCard(5)} className="gap-1 rounded-xl border-success/30 text-success hover:bg-success/5">
+                <Button size="sm" variant="outline" disabled={rating || generating} onClick={() => rateCard(5)} className="gap-1 rounded-xl border-success/30 text-success hover:bg-success/5">
                   <Check className="h-3.5 w-3.5" /> Easy
                 </Button>
               </motion.div>
@@ -248,7 +281,7 @@ export default function Flashcards() {
                 size="sm"
                 variant="ghost"
                 onClick={() => { setCurrentIdx(Math.max(0, currentIdx - 1)); setFlipped(false); }}
-                disabled={currentIdx === 0}
+                disabled={rating || generating || currentIdx === 0}
                 className="rounded-xl"
               >
                 Previous
@@ -257,7 +290,7 @@ export default function Flashcards() {
                 size="sm"
                 variant="ghost"
                 onClick={() => { setCurrentIdx(Math.min(reviewCards.length - 1, currentIdx + 1)); setFlipped(false); }}
-                disabled={currentIdx === reviewCards.length - 1}
+                disabled={rating || generating || currentIdx === reviewCards.length - 1}
                 className="rounded-xl"
               >
                 Next
