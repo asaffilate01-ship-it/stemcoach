@@ -7,7 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
-import { RotateCcw, Plus, Brain, Check, X, Loader2 } from "lucide-react";
+import { Plus, Brain, Check, X, Loader2 } from "lucide-react";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 
 interface Flashcard {
@@ -119,7 +119,7 @@ function FlashcardWorkspace({accountId}:{accountId:string}) {
         ? { title: `${count} flashcards created!`, description: "Generated securely from your missed questions." }
         : { title: "All caught up!", description: "No new missed questions need flashcards." });
     } catch (e: any) {
-      toast({ title: "Error", description: e.message, variant: "destructive" });
+      if (activeRef.current) toast({ title: "Error", description: e.message, variant: "destructive" });
     }
     finally { busyRef.current = false; if (activeRef.current) setGenerating(false); }
   };
@@ -141,7 +141,7 @@ function FlashcardWorkspace({accountId}:{accountId:string}) {
       setFlipped(false);
       setCurrentIdx(prev => mode === "review" ? Math.min(prev, Math.max(0, reviewCards.length - 2)) : (prev + 1) % reviewCards.length);
     } catch {
-      if (activeRef.current) toast({title:"Review not saved",description:"Refresh your cards before retrying.",variant:"destructive"});
+      if (activeRef.current) { toast({title:"Review not confirmed",description:"Reloading your saved cards.",variant:"destructive"}); await loadCards(); }
     } finally {
       busyRef.current = false;
       if (activeRef.current) setRating(false);
@@ -154,7 +154,7 @@ function FlashcardWorkspace({accountId}:{accountId:string}) {
     return (
       <div className="min-h-screen bg-background">
         <AppHeader />
-        <div className="flex items-center justify-center py-20 text-muted-foreground">Loading flashcards...</div>
+        <main id="main-content" role="status" className="flex items-center justify-center py-20 text-muted-foreground">Loading flashcards...</main>
       </div>
     );
   }
@@ -164,7 +164,7 @@ function FlashcardWorkspace({accountId}:{accountId:string}) {
       <AppHeader />
       <PageTransition>
       <main id="main-content" className="mx-auto w-full max-w-3xl px-4 py-8">
-        <div className="mb-6 flex items-center justify-between">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="stem-label mb-1">Study</div>
             <h1 className="stem-heading text-3xl">Flashcards</h1>
@@ -259,7 +259,7 @@ function FlashcardWorkspace({accountId}:{accountId:string}) {
               <motion.div
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="mt-4 flex justify-center gap-2"
+                className="mt-4 flex flex-wrap justify-center gap-2"
               >
                 <Button size="sm" variant="outline" disabled={rating || generating} onClick={() => rateCard(1)} className="gap-1 rounded-xl border-destructive/30 text-destructive hover:bg-destructive/5">
                   <X className="h-3.5 w-3.5" /> Again
