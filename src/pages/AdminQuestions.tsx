@@ -15,6 +15,11 @@ import { curricula, subjects } from "@/data/questions";
 import { useUserRole } from "@/hooks/useUserRole";
 
 export default function AdminQuestions() {
+  const {user, loading} = useAuth();
+  return !loading && user ? <EditorialWorkspace key={user.id} /> : <div role="status">Verifying account…</div>;
+}
+
+function EditorialWorkspace() {
   useDocumentTitle("Question Bank");
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -63,7 +68,7 @@ export default function AdminQuestions() {
   });
 
   const { data: reviewMetrics } = useQuery({
-    queryKey: ["review-queue-metrics"],
+    queryKey: ["review-queue-metrics", user?.id],
     queryFn: async () => {
       const { data, error } = await (supabase.rpc as any)("get_review_queue_metrics");
       if (error) throw error;
@@ -73,7 +78,7 @@ export default function AdminQuestions() {
   });
 
   const { data: qualityMatrix } = useQuery({
-    queryKey: ["content-quality-matrix"],
+    queryKey: ["content-quality-matrix", user?.id],
     queryFn: async () => {
       const { data, error } = await (supabase.rpc as any)("get_content_quality_matrix");
       if (error) throw error;
@@ -96,7 +101,7 @@ export default function AdminQuestions() {
   });
 
   const { data: releaseReadiness } = useQuery({
-    queryKey: ["content-release-readiness"],
+    queryKey: ["content-release-readiness", user?.id],
     queryFn: async () => {
       const { data, error } = await (supabase.rpc as any)("get_content_release_readiness");
       if (error) throw error;
@@ -115,7 +120,7 @@ export default function AdminQuestions() {
   });
 
   const { data: reviewerWorkload } = useQuery({
-    queryKey: ["reviewer-workload"],
+    queryKey: ["reviewer-workload", user?.id],
     enabled: isAdmin,
     queryFn: async () => {
       const { data, error } = await (supabase.rpc as any)("get_reviewer_workload");
@@ -137,7 +142,7 @@ export default function AdminQuestions() {
   });
 
   const { data: reviewHistory } = useQuery({
-    queryKey: ["question-review-history", reviewQuestion?.id],
+    queryKey: ["question-review-history", user?.id, reviewQuestion?.id],
     enabled: Boolean(reviewQuestion?.id),
     queryFn: async () => {
       const { data, error } = await (supabase as any)
@@ -330,12 +335,12 @@ export default function AdminQuestions() {
   return (
     <div className="min-h-screen bg-background">
       <AppHeader />
-      <main className="container mx-auto px-4 py-8">
-        <div className="mb-8">
-          <div className="stem-label mb-2">Editorial Operations</div>
-          <h1 className="stem-heading text-3xl">Content Review</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Review full answers, edit drafts, publish approved content, and archive unsuitable questions. {data?.total.toLocaleString()} total questions.
+      <main id="main-content" className="mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-6 xl:px-10">
+        <div className="mb-8 rounded-2xl border border-slate-700 bg-slate-900 p-5 text-white sm:p-7">
+          <div className="mb-2 text-xs font-semibold uppercase tracking-widest text-blue-200">Editorial Operations</div>
+          <h1 className="text-2xl font-bold sm:text-3xl">Content Review</h1>
+          <p className="mt-2 text-sm text-slate-200">
+            Review full answers, edit drafts, publish approved content, and archive unsuitable questions. {data ? data.total.toLocaleString() + " matching questions." : "Question count unavailable."}
           </p>
         </div>
 
@@ -345,32 +350,32 @@ export default function AdminQuestions() {
               <h2 className="flex items-center gap-2 font-semibold"><Gauge className="h-4 w-4 text-primary" />Release readiness</h2>
               <p className="mt-1 text-xs text-muted-foreground">Calculated from two-pass review progress, published-content flags and source/specification completeness.</p>
             </div>
-            <span className={`rounded-full px-3 py-1 text-xs font-bold ${releaseReadiness?.release_ready ? "bg-emerald-500/10 text-emerald-700" : "bg-amber-500/10 text-amber-700"}`}>{releaseReadiness?.release_ready ? "Content ready" : "Review in progress"}</span>
+            <span className={`rounded-full px-3 py-1 text-xs font-bold ${releaseReadiness?.release_ready ? "bg-emerald-500/10 text-emerald-700" : "bg-amber-500/10 text-amber-700"}`}>{!releaseReadiness ? "Readiness unavailable" : releaseReadiness.release_ready ? "Content ready" : "Review in progress"}</span>
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             {[
-              ["Passes remaining", releaseReadiness?.review_passes_remaining || 0],
-              ["Daily velocity", releaseReadiness?.daily_review_velocity_7d || 0],
+              ["Passes remaining", releaseReadiness?.review_passes_remaining ?? "—"],
+              ["Daily velocity", releaseReadiness?.daily_review_velocity_7d ?? "—"],
               ["Est. days", releaseReadiness?.estimated_days_to_clear ?? "—"],
-              ["Active reviewers", releaseReadiness?.active_reviewers || 0],
-              ["Missing source/spec", (releaseReadiness?.published_missing_source || 0) + (releaseReadiness?.published_missing_specification || 0)],
-              ["Flagged", releaseReadiness?.flagged || 0],
+              ["Active reviewers", releaseReadiness?.active_reviewers ?? "—"],
+              ["Missing source/spec", releaseReadiness ? releaseReadiness.published_missing_source + releaseReadiness.published_missing_specification : "—"],
+              ["Flagged", releaseReadiness?.flagged ?? "—"],
             ].map(([label, value]) => <div key={String(label)} className="rounded-lg bg-muted/40 p-3 text-center"><div className="text-lg font-bold">{typeof value === "number" ? value.toLocaleString() : value}</div><div className="stem-label">{label}</div></div>)}
           </div>
         </div>
         <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-8">
           {[
-            ["Needs review", reviewMetrics?.needs_review || 0],
-            ["First pass", reviewMetrics?.awaiting_first_review || 0],
-            ["Second pass", reviewMetrics?.awaiting_second_review || 0],
-            ["Unclaimed", reviewMetrics?.unclaimed || 0],
-            ["Assigned to me", reviewMetrics?.claimed_by_me || 0],
-            ["Reviewed today", reviewMetrics?.reviewed_today || 0],
-            ["Published", reviewMetrics?.published || 0],
-            ["Rejected", reviewMetrics?.rejected || 0],
+            ["Needs review", reviewMetrics?.needs_review ?? "—"],
+            ["First pass", reviewMetrics?.awaiting_first_review ?? "—"],
+            ["Second pass", reviewMetrics?.awaiting_second_review ?? "—"],
+            ["Unclaimed", reviewMetrics?.unclaimed ?? "—"],
+            ["Assigned to me", reviewMetrics?.claimed_by_me ?? "—"],
+            ["Reviewed today", reviewMetrics?.reviewed_today ?? "—"],
+            ["Published", reviewMetrics?.published ?? "—"],
+            ["Rejected", reviewMetrics?.rejected ?? "—"],
           ].map(([label, value]) => (
             <div key={String(label)} className="stem-card rounded-xl p-3 text-center">
-              <div className="text-xl font-bold">{Number(value).toLocaleString()}</div>
+              <div className="text-xl font-bold">{typeof value === "number" ? value.toLocaleString() : value}</div>
               <div className="stem-label">{label}</div>
             </div>
           ))}
@@ -382,7 +387,7 @@ export default function AdminQuestions() {
               <h2 className="flex items-center gap-2 font-semibold"><ShieldCheck className="h-4 w-4 text-primary" />Curriculum quality matrix</h2>
               <p className="mt-1 text-xs text-muted-foreground">Largest review backlogs first. Publication requires two independent academic reviewers. Metrics refresh every five minutes.</p>
             </div>
-            <span className="text-xs text-muted-foreground">{(qualityMatrix?.length || 0).toLocaleString()} curriculum/subject groups</span>
+            <span className="text-xs text-muted-foreground">{qualityMatrix ? qualityMatrix.length.toLocaleString() : "—"} curriculum/subject groups</span>
           </div>
           <div className="max-h-80 overflow-auto rounded-lg border">
             <table className="w-full min-w-[900px] text-left text-xs">
