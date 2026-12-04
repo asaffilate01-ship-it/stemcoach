@@ -1,0 +1,47 @@
+name: Dependency remediation candidate
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/dependency-remediation.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/verified-flashcard-review'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      VITE_SUPABASE_URL: https://example.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: ci-placeholder-key
+      VITE_ENABLE_DEV_TOOLS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Resolve patched dependency candidate
+        run: |
+          npm pkg set 'dependencies.react-router-dom=^7.18.5' 'dependencies.i18next=^26.3.4' 'devDependencies.vitest=^5.1.2' 'overrides.fast-uri=^3.1.9' 'overrides.dompurify=^3.4.19'
+          npm install --package-lock-only --ignore-scripts --no-audit
+
+      - name: Preserve candidate manifests for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-remediation-candidate
+          path: |
+            package.json
+            package-lock.json
+          retention-days: 7
+      - run: npm ci --ignore-scripts
+      - run: npm audit --omit=dev --audit-level=high
+      - name: Audit development dependencies (candidate must also pass)
+        run: npm audit --include=dev --audit-level=high
+      - run: npx playwright install --with-deps chromium
+      - run: npm run release:preflight
