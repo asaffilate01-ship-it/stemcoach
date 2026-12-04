@@ -28,9 +28,9 @@ jobs:
           node-version: 22
       - name: Resolve patched dependency candidate
         run: |
-          npm pkg set 'dependencies.react-router-dom=^7.18.5' 'dependencies.i18next=^26.3.4' 'overrides.fast-uri=^3.1.9' 'overrides.dompurify=^3.4.19'
+          npm pkg set 'dependencies.react-router-dom=^7.18.5' 'dependencies.i18next=^26.3.4' 'devDependencies.vitest=^5.1.2' 'overrides.fast-uri=^3.1.9' 'overrides.dompurify=^3.4.19'
           npm install --package-lock-only --ignore-scripts --no-audit
-          npm audit fix --package-lock-only --ignore-scripts
+
       - name: Preserve candidate manifests for review
         uses: actions/upload-artifact@v4
         with:
@@ -41,5 +41,7 @@ jobs:
           retention-days: 7
       - run: npm ci --ignore-scripts
       - run: npm audit --omit=dev --audit-level=high
+      - name: Audit development dependencies (candidate must also pass)
+        run: npm audit --include=dev --audit-level=high
       - run: npx playwright install --with-deps chromium
       - run: npm run release:preflight
