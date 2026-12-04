@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { Plus, Brain, Check, X, Loader2 } from "lucide-react";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 
@@ -58,6 +58,8 @@ export default function Flashcards() {
 function FlashcardWorkspace({accountId}:{accountId:string}) {
   useDocumentTitle("Flashcards");
   const { toast } = useToast();
+  const reduceMotion = useReducedMotion();
+  const [subjectFilter, setSubjectFilter] = useState("");
   const [cards, setCards] = useState<Flashcard[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -80,6 +82,7 @@ function FlashcardWorkspace({accountId}:{accountId:string}) {
       if (error || !Array.isArray(data)) throw error || new Error("Cards unavailable");
       if (!activeRef.current || id !== requestId.current) return false;
       setCards(data as Flashcard[]);
+      setSubjectFilter("");
       setCurrentIdx(0);
       setFlipped(false);
       return true;
@@ -102,7 +105,8 @@ function FlashcardWorkspace({accountId}:{accountId:string}) {
     return cards.filter((c) => c.next_review <= today);
   }, [cards]);
 
-  const reviewCards = mode === "review" ? dueCards : cards;
+  const subjects = useMemo(() => [...new Set(cards.flatMap(card => card.subject ? [card.subject] : []))].sort(), [cards]);
+  const reviewCards = (mode === "review" ? dueCards : cards).filter(card => !subjectFilter || card.subject === subjectFilter);
   const currentCard = reviewCards[Math.min(currentIdx, Math.max(0, reviewCards.length - 1))];
 
   const generateFromWrongAnswers = async () => {
@@ -199,14 +203,22 @@ function FlashcardWorkspace({accountId}:{accountId:string}) {
           Auto-generate from missed questions
         </Button>
 
+        <div className="mb-5 rounded-xl border bg-card p-4">
+          <label htmlFor="flashcard-subject" className="block text-sm font-semibold">Filter by subject</label>
+          <select id="flashcard-subject" className="mt-2 min-h-11 w-full rounded-lg border bg-background px-3 text-sm" value={subjectFilter} disabled={rating || generating} onChange={event => { setSubjectFilter(event.target.value); setCurrentIdx(0); setFlipped(false); }}>
+            <option value="">All subjects</option>
+            {subjects.map(subject => <option key={subject} value={subject}>{subject}</option>)}
+          </select>
+          <p role="status" className="mt-2 text-xs text-muted-foreground">{reviewCards.length} cards in this selection</p>
+        </div>
         {reviewCards.length === 0 ? (
           <div className="stem-card rounded-xl p-12 text-center">
             <Brain className="mx-auto mb-4 h-12 w-12 text-muted-foreground/30" />
             <h3 className="mb-2 text-lg font-semibold">
-              {mode === "review" ? "No cards due for review!" : "No flashcards yet"}
+              {subjectFilter ? "No cards in this selection" : mode === "review" ? "No cards due for review!" : "No flashcards yet"}
             </h3>
             <p className="text-sm text-muted-foreground">
-              {mode === "review"
+              {subjectFilter ? "Choose another subject or clear the filter." : mode === "review"
                 ? "Come back later or switch to view all cards."
                 : "Click the button above to generate cards from your wrong answers."}
             </p>
@@ -238,7 +250,7 @@ function FlashcardWorkspace({accountId}:{accountId:string}) {
                   initial={{ rotateY: 90, opacity: 0 }}
                   animate={{ rotateY: 0, opacity: 1 }}
                   exit={{ rotateY: -90, opacity: 0 }}
-                  transition={{ duration: 0.2 }}
+                  transition={{ duration: reduceMotion ? 0 : 0.2 }}
                   className="flex min-h-[160px] flex-col items-center justify-center"
                 >
                   <span className="mb-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
@@ -259,7 +271,7 @@ function FlashcardWorkspace({accountId}:{accountId:string}) {
               <motion.div
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="mt-4 flex flex-wrap justify-center gap-2"
+                className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 [&_button]:min-h-11"
               >
                 <Button size="sm" variant="outline" disabled={rating || generating} onClick={() => rateCard(1)} className="gap-1 rounded-xl border-destructive/30 text-destructive hover:bg-destructive/5">
                   <X className="h-3.5 w-3.5" /> Again
