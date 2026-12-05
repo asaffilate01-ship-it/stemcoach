@@ -1,0 +1,26 @@
+name: Dependency repair preview
+on:
+  push:
+    branches: [feat/assessment-focus-responsive-20261205]
+    paths: [.github/workflows/dependency-repair-preview.yml]
+permissions:
+  contents: read
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Resolve compatible dependency security fixes
+        run: |
+          npm pkg set 'dependencies.react-router-dom=^7.18.5' 'overrides.dompurify=^3.4.19' 'overrides.fast-uri=^3.1.9'
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm audit --omit=dev --audit-level=high
+      - name: Print lockfile patch for review
+        if: always()
+        run: git diff -- package.json package-lock.json
