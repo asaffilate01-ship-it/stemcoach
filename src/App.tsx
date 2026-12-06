@@ -69,6 +69,7 @@ const VirtualLabs = lazy(() => import("./pages/VirtualLabs"));
 const LanguageLabs = lazy(() => import("./pages/LanguageLabs"));
 const Mastery = lazy(() => import("./pages/Mastery"));
 const EducationConnections = lazy(() => import("./pages/EducationConnections"));
+const EducationPartners = lazy(() => import("./pages/EducationPartners"));
 
 // Keep test credentials and development helpers out of production bundles.
 const DevToolsPanel = import.meta.env.DEV && import.meta.env.VITE_ENABLE_DEV_TOOLS === "true"
@@ -120,6 +121,7 @@ const App = () => {
 
                     {/* Public app surfaces */}
                     <Route path="/pricing" element={<Pub><Pricing /></Pub>} />
+                    <Route path="/education-partners" element={<Pub><EducationPartners /></Pub>} />
                     <Route path="/privacy" element={<Pub><PrivacyPolicy /></Pub>} />
                     <Route path="/install" element={<Pub><InstallApp /></Pub>} />
                     <Route path="/terms" element={<Pub><TermsOfService /></Pub>} />
