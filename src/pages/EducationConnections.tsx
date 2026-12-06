@@ -58,7 +58,6 @@ function EducationConnectionsWorkspace() {
         if (!cancelled) {
           setMembership((members.data || []) as unknown as InstitutionMembership[]);
           setMastery((progress.data || []) as MasteryEvidence[]);
-
         }
       } catch {
         if (!cancelled) setError("Your institution or learning records could not be loaded. Please retry.");
@@ -95,7 +94,7 @@ function EducationConnectionsWorkspace() {
           <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
             Connect with an approved school or tuition centre, then follow your own
             STEMCoach revision priorities. STEMCoach, UniPathway, Skillfinch and TrainDirekt are the intended student access routes.
-            Verified course previews are not automatic sign-in, access grants or progress transfers.
+            Verified course previews are not automatic sign-in, access grants or progress transfers. Course mapping alone does not grant STEMCoach subscription access.
           </p>
         </div>
 
