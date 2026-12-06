@@ -24,13 +24,12 @@ export function PersistentCoach() {
     <button
       type="button"
       onClick={() => navigate(target)}
-      className="group fixed bottom-20 right-3 z-40 flex max-w-[15rem] items-center gap-2 rounded-2xl border border-primary/20 bg-card/95 p-2 pr-3 text-left shadow-lg shadow-primary/10 backdrop-blur transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-xl lg:bottom-5 lg:right-5"
+      className="group fixed bottom-5 right-5 z-40 hidden max-w-[15rem] items-center gap-2 rounded-2xl border border-primary/20 bg-card/95 p-2 pr-3 text-left shadow-lg shadow-primary/10 backdrop-blur transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-xl lg:flex focus-visible:ring-2 focus-visible:ring-ring"
       aria-label={t("coach.askNamed", { name: preferredCoach.name })}
       title={t("coach.askNamed", { name: preferredCoach.name })}
     >
       <span className="relative block h-11 w-11 shrink-0 overflow-hidden rounded-xl bg-primary/10 ring-2 ring-primary/10">
         <MascotAvatar mascot={preferredCoach} decorative className="h-full w-full" />
-        <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-card bg-emerald-500" />
       </span>
       <span className="hidden min-w-0 sm:block">
         <span className="block truncate text-[10px] font-bold uppercase tracking-wider text-primary">{t("coach.persistent")}</span>
