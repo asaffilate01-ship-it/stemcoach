@@ -226,10 +226,10 @@ function FlashcardWorkspace({accountId}:{accountId:string}) {
           <div className="stem-card rounded-xl p-6 text-center sm:p-12">
             <Brain className="mx-auto mb-4 h-12 w-12 text-muted-foreground/30" />
             <h3 className="mb-2 text-lg font-semibold">
-              {subjectFilter ? "No cards in this selection" : mode === "review" ? "No cards due for review!" : "No flashcards yet"}
+              {subjectFilter ? "No cards in this selection" : cards.length === 0 ? "No flashcards yet" : "No cards due for review!"}
             </h3>
             <p className="text-sm text-muted-foreground">
-              {subjectFilter ? "Choose another subject or clear the filter." : mode === "review"
+              {subjectFilter ? "Choose another subject or clear the filter." : mode === "review" && cards.length > 0
                 ? "Come back later or switch to view all cards."
                 : "Click the button above to generate cards from your wrong answers."}
             </p>
