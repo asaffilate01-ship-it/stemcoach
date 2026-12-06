@@ -43,7 +43,7 @@ describe('learning and accessibility fixes', () => {
     expect(inspectQuestion({...q, answer: ' '})).toContain('numeric answer invalid');
   });
   it('keeps other revision topics and schedules a single follow-up for duplicated evidence', () => {
-    const row: MasteryEvidence = { curriculum: 'gcse', subject: 'maths', topic: 'Algebra', mastery_score: 10, confidence_score: 50, attempts: 4, correct_attempts: 2, next_review_at: '2026-10-16' };
+    const row: MasteryEvidence = { curriculum: 'uk-gcse', subject: 'mathematics', topic: 'Algebra', mastery_score: 10, confidence_score: 50, attempts: 4, correct_attempts: 2, next_review_at: '2026-10-16' };
     const plan = buildRevisionWeek([...Array.from({length:12}, () => ({...row})), {...row, topic:'Graphs'}], new Date('2026-10-17T12:00:00Z'));
     expect(plan.totalTopics).toBe(2);
     expect(plan.dates.flatMap(d => d.tasks).filter(t => t.topic === 'Algebra' && t.reason === 'follow-up')).toHaveLength(1);
