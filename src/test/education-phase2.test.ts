@@ -5,7 +5,7 @@ import type {MasteryEvidence} from "@/lib/educationBridge";
 const migration=readFileSync("supabase/migrations/20261017160000_partner_course_scopes.sql","utf8");
 const page=readFileSync("src/pages/EducationConnections.tsx","utf8");
 const row=(topic:string, score:number, date:string):MasteryEvidence=>({
-  curriculum:"gcse",subject:"maths",topic,mastery_score:score,confidence_score:50,
+  curriculum:"uk-gcse",subject:"mathematics",topic,mastery_score:score,confidence_score:50,
   attempts:4,correct_attempts:2,next_review_at:date,
 });
 const now=new Date(2026,9,17,12);
@@ -21,7 +21,7 @@ describe("seven-day self-managed revision plan",()=>{
     expect(plan.totalTopics).toBe(3);
     expect(plan.estimatedMinutes).toBe(plan.dates.flatMap(d=>d.tasks).length*15);
     expect(plan.dates[0].tasks[0].reason).toBe("due");
-    expect(plan.dates.flatMap(d=>d.tasks).every(t=>t.practicePath==="/practice/maths?mode=focus")).toBe(true);
+    expect(plan.dates.flatMap(d=>d.tasks).every(t=>{const url=new URL(t.practicePath,"https://stemcoach.invalid");return url.pathname==="/practice/mathematics"&&url.searchParams.get("curriculum")===t.curriculum&&url.searchParams.get("topic")===t.topic;})).toBe(true);
   });
   it("returns seven empty days with no data, and refuses an invalid date",()=>{
     expect(buildRevisionWeek([],now).totalTopics).toBe(0);
@@ -47,5 +47,23 @@ describe("partner curriculum preview security",()=>{
     expect(migration).not.toContain("UPDATE public.subscriptions");
     expect(page).toContain("buildRevisionWeek");
     expect(page).toContain("Course mapping alone does not grant STEMCoach subscription access");
+  });
+});
+
+describe("revision capacity and scope",()=>{
+  it("reports deferred topics instead of implying every suggestion fits",()=>{
+    const input=Array.from({length:12},(_,i)=>row("Topic "+i,30,"2026-10-16T12:00:00Z"));
+    const plan=buildRevisionWeek(input,now,1);
+    expect(plan.totalTopics).toBe(7);
+    expect(plan.remainingTopics).toBe(5);
+    expect(plan.estimatedMinutes).toBe(105);
+  });
+  it("does not merge identical topic names across curricula",()=>{
+    const first=row("Algebra",30,"2026-10-16T12:00:00Z");
+    const second={...first,curriculum:"uk-alevel"};
+    expect(buildRevisionWeek([first,second],now,2).totalTopics).toBe(2);
+    const scoped=buildRevisionWeek([first,second],now,2,{curriculum:"uk-alevel"});
+    expect(scoped.totalTopics).toBe(1);
+    expect(scoped.dates.flatMap(d=>d.tasks).every(t=>t.curriculum==="uk-alevel")).toBe(true);
   });
 });
