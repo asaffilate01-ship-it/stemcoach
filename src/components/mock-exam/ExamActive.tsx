@@ -32,7 +32,9 @@ export function ExamActive({
   onSubmit,
   formatTime,
 }: ExamActiveProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const de = (i18n.resolvedLanguage || i18n.language || "en").startsWith("de");
+  const copy = de ? { answered: "Beantwortet", unanswered: "Offen", flagged: "Markiert", focus: "Prüfungsmodus", remaining: "Offene Fragen" } : { answered: "Answered", unanswered: "Unanswered", flagged: "Flagged", focus: "Exam focus mode", remaining: "Unanswered questions" };
   const q = questions[currentQ];
   const parsedOptions = q.options;
   const answered = Object.keys(answers).length;
@@ -43,7 +45,8 @@ export function ExamActive({
     <>
       {/* Premium Exam Toolbar */}
       <div className="sticky top-0 z-30 border-b border-border/30 bg-background/70 backdrop-blur-2xl">
-        <div className="container mx-auto flex max-w-3xl items-center justify-between px-4 py-3">
+        <div className="mx-auto max-w-6xl px-3 pt-2 sm:px-6"><h1 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{copy.focus}</h1></div>
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-6 sm:py-3">
           <div
             role="timer"
             aria-label={t("mockExam.timeRemaining")}
@@ -94,20 +97,22 @@ export function ExamActive({
         </div>
       </div>
 
-      <main className="container mx-auto max-w-3xl px-4 py-6">
-        {/* Question navigator pills */}
-        <nav aria-label={t("mockExam.questions")} className="mb-6 overflow-x-auto pb-2">
-          <div className="flex gap-1.5 min-w-max">
+      <main id="main-content" className="mx-auto grid w-full max-w-6xl gap-4 px-3 py-5 sm:px-6 md:py-7 lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start lg:gap-6">
+        {/* Mobile: scrollable strip. Desktop: persistent question palette. */}
+        <aside className="min-w-0 rounded-xl border bg-card p-3 lg:sticky lg:top-32 lg:max-h-[calc(100dvh-9rem)] lg:overflow-y-auto lg:p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs"><h2 className="font-semibold">{t("mockExam.questions")}</h2><span className="text-muted-foreground">{copy.remaining}: {questions.length - answered}</span></div>
+          <nav aria-label={t("mockExam.questions")} className="overflow-x-auto pb-2 lg:overflow-visible">
+          <div className="flex min-w-max gap-1.5 lg:grid lg:min-w-0 lg:grid-cols-4">
             {questions.map((_, i) => (
               <button
                 key={i}
                 type="button"
-                aria-label={t("mockExam.questionOf", { current: i + 1, total: questions.length })}
+                aria-label={[t("mockExam.questionOf", { current: i + 1, total: questions.length }), answers[i] ? copy.answered : copy.unanswered, ...(flagged.has(i) ? [copy.flagged] : [])].join(", ")}
                 aria-current={i === currentQ ? "step" : undefined}
                 onClick={() => setCurrentQ(i)}
-                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-xs font-bold transition-all duration-200 ${
+                className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-xs font-bold focus-visible:ring-2 focus-visible:ring-ring transition-colors ${
                   i === currentQ
-                    ? "bg-primary text-primary-foreground shadow-md shadow-primary/25 scale-110"
+                    ? "bg-primary text-primary-foreground ring-2 ring-primary ring-offset-2 ring-offset-card"
                     : answers[i]
                     ? "bg-primary/12 text-primary ring-1 ring-primary/15"
                     : flagged.has(i)
@@ -116,11 +121,15 @@ export function ExamActive({
                 }`}
               >
                 {i + 1}
+                {flagged.has(i) && <Flag aria-hidden="true" className="absolute right-0.5 top-0.5 h-3 w-3" />}
               </button>
             ))}
           </div>
-        </nav>
+          </nav>
+          <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground"><span className="flex items-center gap-1"><span aria-hidden="true" className="h-2 w-2 rounded-full bg-primary" />{copy.answered}</span><span className="flex items-center gap-1"><span aria-hidden="true" className="h-2 w-2 rounded-full border border-muted-foreground" />{copy.unanswered}</span><span className="flex items-center gap-1"><Flag aria-hidden="true" className="h-3 w-3" />{copy.flagged}</span></div>
+        </aside>
 
+        <div className="min-w-0">
         <AnimatePresence mode="wait">
           <motion.div
             key={q.id}
@@ -129,7 +138,7 @@ export function ExamActive({
             exit={{ opacity: 0, x: -20 }}
             transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
           >
-            <div className="rounded-2xl border border-border/40 bg-card p-6 md:p-8 shadow-[var(--stem-card-shadow)]">
+            <div className="rounded-2xl border border-border/40 bg-card p-4 sm:p-6 md:p-8 shadow-[var(--stem-card-shadow)]">
               {/* Meta */}
               <div className="mb-5 flex items-center justify-between">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -201,7 +210,7 @@ export function ExamActive({
                         >
                           {letter}
                         </span>
-                        <span className="text-sm font-medium">{option}</span>
+                        <span className="min-w-0 break-words text-sm font-medium">{option}</span>
                       </motion.button>
                     );
                   })}
@@ -238,6 +247,7 @@ export function ExamActive({
             </div>
           </motion.div>
         </AnimatePresence>
+        </div>
       </main>
     </>
   );

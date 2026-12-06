@@ -1,5 +1,6 @@
 import TuitionWorkspace from '@/features/tuition/TuitionWorkspace';
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useState } from "react";
+import { AssessmentFocusContext } from "@/hooks/useAssessmentFocus";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -90,7 +91,9 @@ const Pub = ({ children }: { children: React.ReactNode }) => (
   <PageTransition>{children}</PageTransition>
 );
 
-const App = () => (
+const App = () => {
+  const [assessmentFocused, setAssessmentFocused] = useState(false);
+  return (
   <ErrorBoundary>
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
@@ -99,10 +102,11 @@ const App = () => (
             <Toaster />
             <Sonner />
             <BrowserRouter>
+              <AssessmentFocusContext.Provider value={setAssessmentFocused}>
               <SessionGuard />
               <SkipToContent />
               <ScrollToTop />
-              <div id="app-content" className="pb-[calc(7rem+env(safe-area-inset-bottom,0px))] lg:pb-0">
+              <div id="app-content" className={assessmentFocused ? "pb-[env(safe-area-inset-bottom,0px)]" : "pb-[calc(7rem+env(safe-area-inset-bottom,0px))] lg:pb-0"}>
                 <Suspense fallback={<PageLoader />}>
                   <Routes>
 <Route path="/learning-plan" element={<TuitionWorkspace />} />
@@ -173,14 +177,15 @@ const App = () => (
                   </Routes>
                 </Suspense>
               </div>
-              <MobileBottomNav />
-              <PersistentCoach />
+              {!assessmentFocused && <MobileBottomNav />}
+              {!assessmentFocused && <PersistentCoach />}
               <CookieConsent />
               {DevToolsPanel && (
                 <Suspense fallback={null}>
                   <DevToolsPanel />
                 </Suspense>
               )}
+              </AssessmentFocusContext.Provider>
             </BrowserRouter>
           </TooltipProvider>
         </TenantBrandingProvider>
@@ -188,5 +193,6 @@ const App = () => (
     </QueryClientProvider>
   </ErrorBoundary>
 );
+};
 
 export default App;

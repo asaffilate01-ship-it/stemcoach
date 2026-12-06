@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { examDeadline, secondsToExamDeadline } from "@/lib/examClock";
 import { requireConfirmedMockExamResult, type ConfirmedMockExamResult } from "@/lib/mockExamGrading";
 import { useTranslation } from "react-i18next";
+import { useAssessmentFocus } from "@/hooks/useAssessmentFocus";
 import { requireMockExamSheet, acceptsExamAnswer, type MockExamQuestion } from "@/lib/mockExamSheet";
 
 type ExamState = "browse" | "setup" | "loading" | "active" | "grading" | "grading-error" | "review";
@@ -38,6 +39,7 @@ function ExamWorkspace({ accountId }: { accountId: string | null }) {
   const { toast } = useToast();
   const { canTakeMockExam, mockExamsRemaining, mockExamsTotal, hasPurchased, refresh: refreshQuota } = useQuotaGate();
   const [state, setState] = useState<ExamState>(initialTemplate ? "setup" : "browse");
+  useAssessmentFocus(state === "active" || state === "grading");
   const [timeLeft, setTimeLeft] = useState(0);
   const [currentQ, setCurrentQ] = useState(0);
   const [answers, setAnswers] = useState<Record<number, string>>({});
@@ -331,8 +333,8 @@ function ExamWorkspace({ accountId }: { accountId: string | null }) {
     const pending = state === "grading";
     return (
       <div className="min-h-screen bg-background">
-        <AppHeader />
-        <main className="container mx-auto flex min-h-[65vh] max-w-xl flex-col items-center justify-center px-5 py-12 text-center">
+        {!pending && <AppHeader />}
+        <main id="main-content" className="container mx-auto flex min-h-[65vh] max-w-xl flex-col items-center justify-center px-5 py-12 text-center">
           <div role={pending ? "status" : "alert"} aria-live={pending ? "polite" : "assertive"}
             className="w-full rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
             {pending && (
@@ -383,7 +385,6 @@ function ExamWorkspace({ accountId }: { accountId: string | null }) {
   // ── Active Exam ──
   return (
     <div className="min-h-screen bg-background">
-      <AppHeader />
       <ExamActive
         questions={questions}
         currentQ={currentQ}
