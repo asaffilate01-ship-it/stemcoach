@@ -25,7 +25,7 @@ import { normalizeLanguage } from "@/i18n/language";
 import type { SupportedLanguage } from "@/i18n/language";
 import { supabase } from "@/integrations/supabase/client";
 import { canShowNavItem } from "@/lib/navAccess";
-import { workspaceDestination, isWorkspacePath } from "@/lib/workspaceNavigation";
+import { workspaceDestination, workspaceDestinations, currentWorkspaceDestination, isWorkspacePath } from "@/lib/workspaceNavigation";
 
 interface NavItem {
   to: string;
@@ -187,6 +187,8 @@ export function AppHeader() {
   ].filter(group => group.items.length > 0);
 
   const workspace = user && !rolesLoading ? workspaceDestination(roles) : null;
+  const currentWorkspace = user && !rolesLoading ? currentWorkspaceDestination(roles, location.pathname) : null;
+  const additionalWorkspaces = workspace ? workspaceDestinations(roles).filter(item => item.to !== workspace.to) : [];
   const isActive = (path: string) => path === "/" ? location.pathname === "/" || location.pathname === "/home" : isWorkspacePath(location.pathname, path);
 
   const NavLink = ({ item }: { item: NavItem }) => (
@@ -253,26 +255,26 @@ export function AppHeader() {
         </Link>
 
         {/* Desktop nav */}
-        <nav className="hidden items-center gap-0.5 xl:flex" aria-label={t("nav.groupStudy")}>
+        <nav className="hidden shrink-0 items-center gap-0.5 2xl:flex" aria-label={t("nav.groupStudy")}>
           {topNav.slice(0, 4).map(item => <NavLink key={item.to} item={item} />)}
           {overflowTopNav.length > 0 && <GroupDropdown label={t("nav.more")} items={overflowTopNav} />}
-          {user && <GroupDropdown label={t("nav.groupStudy")} items={studyItems} />}
+          <GroupDropdown label={t("nav.groupStudy")} items={studyItems} />
           <GroupDropdown label={t("nav.groupRewards")} items={socialItems} />
           {classItems.length > 0 && <GroupDropdown label={t("nav.groupClasses")} items={classItems} />}
           <GroupDropdown label={t("nav.groupResources")} items={resourceItems} />
         </nav>
 
         {/* Right actions: all role-eligible destinations remain discoverable on mobile. */}
-        <div className="flex items-center gap-1 sm:gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button type="button" className="xl:hidden flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+              <button type="button" className="2xl:hidden flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
                 aria-label={t("nav.more")}>
                 <Menu className="h-5 w-5" aria-hidden="true" />
                 <span className="sr-only">{t("nav.more")}</span>
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="max-h-[70vh] w-[min(19rem,calc(100vw-1rem))] overflow-y-auto xl:hidden">
+            <DropdownMenuContent align="end" className="max-h-[70vh] w-[min(19rem,calc(100vw-1rem))] overflow-y-auto 2xl:hidden">
               {mobileMenuGroups.map((group, index) => (
                 <div key={group.label} role="group" aria-label={group.label}>
                   {index > 0 && <DropdownMenuSeparator />}
@@ -304,7 +306,7 @@ export function AppHeader() {
           {user ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="sm" variant="ghost" className="gap-1.5 rounded-lg text-xs h-8 px-2 sm:h-9 sm:px-3">
+                <Button size="sm" variant="ghost" className="min-h-11 gap-1.5 rounded-lg px-2 text-xs sm:px-3" aria-label={t("nav.settings")}>
                   <div className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-[10px] font-bold text-primary">
                     {user.email?.charAt(0).toUpperCase()}
                   </div>
@@ -315,9 +317,12 @@ export function AppHeader() {
               <DropdownMenuContent align="end" className="min-w-[200px]">
                 <DropdownMenuLabel className="text-xs truncate max-w-[200px]">{user.email}</DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                {workspace && <DropdownMenuItem onClick={() => navigate(workspace.to)} className="gap-2.5 py-2">
+                {workspace && <DropdownMenuItem onClick={() => navigate(workspace.to)} aria-current={currentWorkspace?.to === workspace.to && isActive(workspace.to) ? "page" : undefined} className="min-h-11 gap-2.5 py-2">
                   <LayoutDashboard className="h-4 w-4" aria-hidden="true" /> {t(workspace.label)}
                 </DropdownMenuItem>}
+                {additionalWorkspaces.map(item => <DropdownMenuItem key={item.to} onClick={() => navigate(item.to)} aria-current={isActive(item.to) ? "page" : undefined} className="min-h-11 gap-2.5 py-2">
+                  <LayoutDashboard className="h-4 w-4" aria-hidden="true" /> {t(item.label)}
+                </DropdownMenuItem>)}
                 <DropdownMenuItem onClick={() => navigate("/settings")} className="gap-2.5 py-2">
                   <Icon3D icon={Settings} variant="accent" size="xs" /> {t("nav.settings")}
                 </DropdownMenuItem>

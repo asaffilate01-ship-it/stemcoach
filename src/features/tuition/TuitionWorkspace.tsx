@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { AppHeader } from '@/components/layout/AppHeader';
+import { useAuth } from '@/hooks/useAuth';
+import { useUserRole } from '@/hooks/useUserRole';
+import { workspaceDestination } from '@/lib/workspaceNavigation';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { labels, latestAttempt, nextLearningTask, type Plan, type Task, type Attempt, type Roster, parseRows } from './model';
 const db = supabase as unknown as SupabaseClient;
-const input = 'block w-full rounded border bg-background p-2 my-2';
-const button = 'rounded border px-4 py-2 disabled:opacity-50';
+const input = 'my-2 block min-h-11 w-full rounded-lg border border-border bg-background p-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+const button = 'min-h-11 rounded-xl border border-border bg-card px-4 py-2 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50';
 async function rpc(name: string, args: Record<string, unknown> = {}) { const r = await db.rpc(name, args); if (r.error) throw r.error; return r.data; }
 async function rows<T>(table: string, kind: 'plan'|'task'|'attempt', field?: string, ids?: string[]): Promise<T[]> {
   const all: T[] = []; const groups = ids ? Array.from({length: Math.ceil(ids.length / 50)}, (_, i) => ids.slice(i * 50, i * 50 + 50)) : [null];
@@ -18,20 +22,20 @@ async function rows<T>(table: string, kind: 'plan'|'task'|'attempt', field?: str
   return all;
 }
 export default function TuitionWorkspace() {
-  const [identity, setIdentity] = useState<string|null|undefined>(undefined);
-  useEffect(() => { let live = true; let changed = false;
-    const {data:{subscription}} = db.auth.onAuthStateChange((_event, session) => { changed = true; if(live) setIdentity(session?.user.id ?? null); });
-    void db.auth.getSession().then(({data,error}) => { if(live && !changed) setIdentity(error ? null : data.session?.user.id ?? null); });
-    return () => {live = false; subscription.unsubscribe();};
-  }, []);
-  return <main className="mx-auto max-w-5xl p-4 md:p-8"><Link className="underline" to="/dashboard">Back to dashboard</Link><h1 className="my-4 text-2xl font-bold">Personal learning plans</h1>
-    {identity === undefined ? <p role="status">Checking your account…</p> : identity ? <Workspace key={identity} userId={identity}/> : <p><Link className="underline" to={'/auth'}>Sign in to view your learning plans</Link></p>}
-  </main>;
+  const { user, loading } = useAuth();
+  const { roles, loading: rolesLoading, error: rolesError, retry } = useUserRole();
+  const destination = user && !rolesLoading && !rolesError ? workspaceDestination(roles) : null;
+  return <div className="min-h-screen bg-background"><AppHeader/><main id="main-content" className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 md:py-8">
+    {destination && <Link className="inline-flex min-h-11 items-center rounded-lg text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring" to={destination.to}>Back to workspace</Link>}
+    <div className="mb-5 rounded-2xl border border-primary/20 bg-primary/5 p-5 md:p-7"><p className="stem-label mb-2">Tuition</p><h1 className="stem-heading text-2xl sm:text-3xl">Personal learning plans</h1><p className="mt-2 max-w-2xl text-sm text-muted-foreground">Work with your tutor on agreed learning goals, practice activities and reviewed progress.</p></div>
+    {loading || (user && rolesLoading) ? <p role="status">Checking your account…</p> : !user ? <p><Link className="underline" to="/auth">Sign in to view your learning plans</Link></p> : rolesError ? <section role="alert" className="rounded-xl border p-4"><p>Workspace permissions could not be verified.</p><button className={button} onClick={retry}>Try again</button></section> : <Workspace key={user.id} userId={user.id} initialShared={roles.includes("parent") && !roles.includes("student") && !roles.includes("teacher") && !roles.includes("admin")}/>}
+  </main></div>;
 }
-function Workspace({userId}:{userId:string}) {
+
+function Workspace({userId,initialShared}:{userId:string;initialShared:boolean}) {
   const [version,setVersion] = useState(0), [loading,setLoading] = useState(true), [error,setError] = useState('');
   const [plans,setPlans] = useState<Plan[]>([]),[tasks,setTasks] = useState<Task[]>([]),[attempts,setAttempts] = useState<Attempt[]>([]),[roster,setRoster] = useState<Roster[]>([]);
-  const [selected,setSelected] = useState(''),[search,setSearch] = useState(''),[page,setPage] = useState(0),[shared,setShared] = useState(false),[helpOnly,setHelpOnly] = useState(false);
+  const [selected,setSelected] = useState(''),[search,setSearch] = useState(''),[page,setPage] = useState(0),[shared,setShared] = useState(initialShared),[helpOnly,setHelpOnly] = useState(false);
   useEffect(() => {let live=true; setLoading(true);setError('');setPlans([]);setTasks([]);setAttempts([]);setRoster([]);
     void (async()=>{try {
       const [p,r] = await Promise.all([rows<Plan>('tuition_learning_plans','plan'),rpc('get_tuition_roster')]);
@@ -52,7 +56,7 @@ function Workspace({userId}:{userId:string}) {
   const ownTasks=tasks.filter(t=>t.plan_id===plan?.id).sort((a,b)=>a.position-b.position);
   const next=nextLearningTask(ownTasks,attempts);
   return <><p className="mb-4 text-muted-foreground">Tutor-recorded diagnostics, individual practice and reviewed understanding. These are formative observations, separate from official grades and certificates.</p>
-    <nav className="flex flex-wrap gap-3 mb-4"><button className={button} disabled={loading} onClick={reload}>Refresh</button><button className={button} onClick={()=>setShared(s=>!s)}>{shared?'My learning workspace':'Shared guardian summaries'}</button></nav>
+    <nav aria-label="Learning plan views" className="mb-4 flex flex-wrap gap-2"><button className={button} disabled={loading&&!shared} onClick={reload}>Refresh</button><button aria-pressed={!shared} className={button + (!shared ? " border-primary bg-primary/10 text-primary" : "")} onClick={()=>setShared(false)}>Learning workspace</button><button aria-pressed={shared} className={button + (shared ? " border-primary bg-primary/10 text-primary" : "")} onClick={()=>setShared(true)}>Guardian summaries</button></nav>
     {shared?<Guardian key={version}/>:<>{loading&&<p role="status">Loading authorised learning records…</p>}{error&&<p role="alert">{error}</p>}
     {!loading&&!error&&<>
     {teachingPlans.size>0&&<section className="my-4 rounded border p-4"><p>{pending.filter(a=>a.help_requested).length} help requests · {pending.length} attempts awaiting review</p><label><input type="checkbox" checked={helpOnly} onChange={e=>{setHelpOnly(e.target.checked);setPage(0);}}/> Show learners requesting help</label></section>}
@@ -60,9 +64,9 @@ function Workspace({userId}:{userId:string}) {
       <label>Learner and course/class<select name="learner" required className={input}><option value="">Choose a learner</option>{roster.filter(r=>r.can_teach&&r.student_id!==userId).map(r=><option key={`${r.module_id}:${r.student_id}`} value={`${r.module_id}:${r.student_id}`}>{r.module_title} · {r.student_name}</option>)}</select></label><Text name="goal" label="Agreed learning goal" min={10} max={2000}/><p>Existing plans reopen without overwriting their goal.</p></Action></details>}
     <label>Find a plan<input className={input} value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}}/></label>
     {!filtered.length&&<p>No learning plans match. Your tutor can create a plan after enrolment.</p>}
-    <div className="flex flex-wrap gap-2 my-3">{filtered.slice(page*20,page*20+20).map(p=><button className={button} key={p.id} aria-pressed={p.id===selected} onClick={()=>setSelected(p.id)}>{title(p)}</button>)}</div>
+    <div className="my-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{filtered.slice(page*20,page*20+20).map(p=><button className={button + " min-w-0 break-words text-left" + (p.id===selected ? " border-primary bg-primary/10 text-primary" : "")} key={p.id} aria-pressed={p.id===selected} onClick={()=>setSelected(p.id)}>{title(p)}</button>)}</div>
     {filtered.length>20&&<div className="flex gap-3"><button className={button} disabled={!page} onClick={()=>setPage(p=>p-1)}>Previous</button><span>{page+1} / {Math.ceil(filtered.length/20)}</span><button className={button} disabled={(page+1)*20>=filtered.length} onClick={()=>setPage(p=>p+1)}>Next</button></div>}
-    {plan&&<section key={`${plan.id}:${version}`}><h2 className="text-xl font-semibold mt-6">{title(plan)}</h2><p className="whitespace-pre-wrap my-3">{plan.goal}</p><p>{ownTasks.filter(t=>latestAttempt(t.id,attempts)?.outcome==='independent').length} of {ownTasks.length} skills demonstrated independently on the latest attempt.</p>
+    {plan&&<section className="mt-6 min-w-0 break-words rounded-2xl border bg-card p-4 sm:p-6" key={`${plan.id}:${version}`}><h2 className="text-xl font-semibold">{title(plan)}</h2><p className="whitespace-pre-wrap my-3">{plan.goal}</p><p>{ownTasks.filter(t=>latestAttempt(t.id,attempts)?.outcome==='independent').length} of {ownTasks.length} skills demonstrated independently on the latest attempt.</p>
       {!canTeach&&<p className="my-2">{next?`Suggested next activity: ${next.skill}`:'Your tutor will review pending work or set your next activity.'}</p>}
       {canTeach?<details className="border rounded p-4 my-4"><summary>Record diagnostic evidence and assign practice</summary><Action label="Assign practice" name="add_tuition_learning_task" saved={reload} payload={(f,id)=>({p_plan:plan.id,p_id:id,p_skill:f.get('skill'),p_baseline:f.get('baseline'),p_diagnostic:f.get('diagnostic'),p_instruction:f.get('instruction')})}>
         <Text name="skill" label="Skill / curriculum outcome" min={3} max={160}/><Outcome name="baseline" baseline/><Text name="diagnostic" label="Diagnostic evidence, date and observations"/><Text name="instruction" label="Practice instructions and evidence expected" max={6000}/></Action></details>:<Sharing plan={plan.id}/>}
