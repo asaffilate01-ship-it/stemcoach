@@ -244,12 +244,13 @@ function TeacherWorkspace() {
   const focusedAssignment = reportAssignments.find(row=>row.id===reportAssignment);
   const visibleReportAssignments = focusedAssignment ? [focusedAssignment] : reportAssignments.slice(0,10);
   const triageItems = buildTeacherTriage(user?.id || "",classes,assignments,assignmentResults,Date.now(),reportClass);
+  const focusedAssignmentId=focusedAssignment?.id;
   useEffect(()=>{
-    if(!focusedAssignment)return;
-    const element=document.getElementById("assignment-report-"+focusedAssignment.id);
+    if(!focusedAssignmentId)return;
+    const element=document.getElementById("assignment-report-"+focusedAssignmentId);
     element?.focus({preventScroll:true});
     element?.scrollIntoView?.({behavior:"auto",block:"start"});
-  },[focusedAssignment?.id]);
+  },[focusedAssignmentId]);
   const openAssignmentReport=(item:TriageItem)=>{
     if(!triageItems.some(row=>row.assignmentId===item.assignmentId&&row.classId===item.classId))return;
     if(reportAssignment===item.assignmentId){
