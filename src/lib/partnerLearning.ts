@@ -33,7 +33,7 @@ export interface PartnerCourse {
   valid_until: string;
 }
 const products: readonly string[] = ["skillfinch", "unipathways", "traindirekt", "ilmvero"];
-const text = (value: unknown, max: number): value is string => typeof value === "string" && value.trim().length > 0 && value.length <= max && !/[\u0000-\u001f\u007f]/.test(value);
+const text = (value: unknown, max: number): value is string => typeof value === "string" && value.trim().length > 0 && value.length <= max && ![...value].some(character => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127);
 export function parsePartnerCourses(raw: unknown, now = Date.now()): PartnerCourse[] {
   if (!Array.isArray(raw) || raw.length > 100 || !Number.isFinite(now)) throw new Error("Invalid partner course response");
   const courses: PartnerCourse[] = [];
