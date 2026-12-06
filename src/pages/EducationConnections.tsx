@@ -2,14 +2,15 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { PartnerCoursePanel } from "@/components/learning/PartnerCoursePanel";
 import { EDUCATION_SOURCES, educationConnectionsPath, readEducationSource } from "@/lib/partnerLearning";
-import { BookOpen, Building2, Download, CalendarDays, RotateCcw, Target, Users } from "lucide-react";
+import { BookOpen, Building2, Download, CalendarDays, RotateCcw, Target, Users, ArrowRight } from "lucide-react";
+import { launchCurricula, launchSubjects } from "@/lib/launchDiscovery";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  revisionPriorities, safeLearnerProgressDigest,
+  revisionPriorities, safeLearnerProgressDigest, parseEducationMastery, isSupportedRevisionEvidence, revisionIdentity,
   type MasteryEvidence,
 } from "@/lib/educationBridge";
 import {buildRevisionWeek} from "@/lib/revisionWeek";
@@ -37,6 +38,9 @@ function EducationConnectionsWorkspace() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
+  const [checkedAt, setCheckedAt] = useState(() => new Date());
+  const [curriculumFilter, setCurriculumFilter] = useState("");
+  const [dailyLimit, setDailyLimit] = useState(2);
 
   useEffect(() => {
     if (!user) return;
@@ -57,7 +61,8 @@ function EducationConnectionsWorkspace() {
         if (progress.error) throw progress.error;
         if (!cancelled) {
           setMembership((members.data || []) as unknown as InstitutionMembership[]);
-          setMastery((progress.data || []) as MasteryEvidence[]);
+          setMastery(parseEducationMastery(progress.data));
+          setCheckedAt(new Date());
         }
       } catch {
         if (!cancelled) setError("Your institution or learning records could not be loaded. Please retry.");
@@ -69,9 +74,15 @@ function EducationConnectionsWorkspace() {
     return () => { cancelled = true; };
   }, [user?.id, reload]);
 
-  const priorities = useMemo(() => revisionPriorities(mastery, new Date()), [mastery]);
-  const digest = useMemo(() => safeLearnerProgressDigest(mastery, new Date()), [mastery]);
-  const revisionWeek = useMemo(() => buildRevisionWeek(mastery, new Date()), [mastery]);
+  const curriculumOptions = useMemo(() => launchCurricula.filter(item => mastery.some(row => isSupportedRevisionEvidence(row) && row.curriculum === item.id)), [mastery]);
+  const selectedCurriculum = curriculumOptions.some(item=>item.id===curriculumFilter) ? curriculumFilter : "";
+  const scope = useMemo(() => ({ curriculum: selectedCurriculum || undefined }), [selectedCurriculum]);
+  const priorities = useMemo(() => revisionPriorities(mastery, checkedAt, 6, scope), [mastery, checkedAt, scope]);
+  const digest = useMemo(() => safeLearnerProgressDigest(mastery, checkedAt), [mastery, checkedAt]);
+  const revisionWeek = useMemo(() => buildRevisionWeek(mastery, checkedAt, dailyLimit, scope), [mastery, checkedAt, dailyLimit, scope]);
+  const today = revisionWeek.dates[0];
+  const curriculumLabel = (id: string) => launchCurricula.find(item=>item.id===id)?.label ?? id;
+  const subjectLabel = (id: string) => launchSubjects.find(item=>item.id===id)?.name ?? id;
   const downloadOwnSummary = () => {
     // This local export is not an institution submission. The user chooses
     // whether to disclose it outside STEMCoach.
@@ -112,6 +123,12 @@ function EducationConnectionsWorkspace() {
 
         {!loading && !error && (
           <>
+            <section aria-labelledby="revision-agenda-title" className="mb-6 min-w-0 rounded-2xl border border-primary/20 bg-primary/5 p-4 sm:p-6">
+              <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="stem-label mb-1">Your study agenda</p><h2 id="revision-agenda-title" className="text-xl font-semibold">Today’s revision</h2><p className="mt-1 text-sm text-muted-foreground">Based on your own saved evidence. These suggestions do not change assignments or grades.</p></div><Button type="button" variant="outline" className="min-h-11 gap-2" onClick={()=>setReload(v=>v+1)}><RotateCcw aria-hidden="true" className="h-4 w-4"/>Refresh evidence</Button></div>
+              <div className="my-4 grid gap-3 sm:grid-cols-2"><label className="block text-sm font-medium">Curriculum<select value={selectedCurriculum} onChange={event=>setCurriculumFilter(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border bg-background px-3 text-sm"><option value="">All supported curricula</option>{curriculumOptions.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</select></label><label className="block text-sm font-medium">Daily study time<select value={dailyLimit} onChange={event=>setDailyLimit(Number(event.target.value))} className="mt-1 min-h-11 w-full rounded-xl border bg-background px-3 text-sm">{[1,2,3,4].map(n=><option key={n} value={n}>{n*15} minutes · up to {n} tasks</option>)}</select></label></div>
+              <p className="mb-3 text-xs text-muted-foreground">Checked {checkedAt.toLocaleString()} · recommendations use a bounded sample of up to 500 mastery records. Partner filters above only filter course mappings, not your study evidence.</p>
+              {today.tasks.length ? <><div className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-sm font-medium"><span>{today.tasks.length} suggested activities</span><span>About {today.minutes} minutes</span></div><ul className="grid gap-2 md:grid-cols-2">{today.tasks.map(task=><li key={task.id} className="min-w-0 rounded-xl border bg-card p-4"><p className="text-xs text-muted-foreground">{curriculumLabel(task.curriculum)} · {subjectLabel(task.subject)}</p><h3 className="mt-1 break-words font-semibold">{task.topic}</h3><p className="mt-1 text-sm text-muted-foreground">{task.reason==="due"?"Review due":"Build confidence"} · {task.estimatedMinutes} min</p><Button asChild className="mt-3 min-h-11 w-full gap-2 whitespace-normal"><Link to={task.practicePath}>Practise topic <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0"/></Link></Button></li>)}</ul></> : <div className="rounded-xl border bg-card p-4"><p className="text-sm text-muted-foreground">No supported revision topics in this selection yet. Start a practice activity to build your learning evidence.</p><Button asChild variant="outline" className="mt-3 min-h-11"><Link to="/subjects">Browse subjects</Link></Button></div>}
+            </section>
             <section className="stem-card mb-6 rounded-2xl p-5">
               <h2 className="mb-2 flex items-center gap-2 text-lg font-semibold"><Building2 className="h-5 w-5 text-primary" /> My institutions</h2>
               <p className="mb-4 text-xs text-muted-foreground">
@@ -149,13 +166,13 @@ function EducationConnectionsWorkspace() {
               {priorities.length ? (
                 <ul className="grid gap-2 md:grid-cols-2">
                   {priorities.map((p) => (
-                    <li key={p.subject + ":" + p.topic} className="rounded-xl border border-border p-3">
-                      <div className="text-sm font-semibold">{p.subject} · {p.topic}</div>
+                    <li key={revisionIdentity(p)} className="rounded-xl border border-border p-3">
+                      <div className="text-sm font-semibold">{subjectLabel(p.subject)} · {p.topic}</div>
                       <p className="my-1 text-xs text-muted-foreground">
-                        {p.mastery}% mastery · {p.attempts} attempts · {p.due ? "Due for review" : "Focus practice"}
+                        {curriculumLabel(p.curriculum)} · {p.mastery}% mastery · {p.attempts} attempts · {p.due ? "Due for review" : "Focus practice"}
                       </p>
                       <Link className="text-sm font-medium text-primary hover:underline" to={p.practicePath}>
-                        Practise this subject →
+                        Practise this topic →
                       </Link>
                     </li>
                   ))}
@@ -171,6 +188,7 @@ function EducationConnectionsWorkspace() {
             <section className="stem-card mb-6 rounded-2xl p-5">
               <h2 className="mb-2 flex items-center gap-2 text-lg font-semibold"><CalendarDays className="h-5 w-5 text-primary" /> Your 7-day study plan</h2>
               <p className="mb-4 text-sm text-muted-foreground">Suggested revision from your own recorded progress. This is not official assigned homework or a completed attendance record.</p>
+              <p className="mb-3 text-sm font-medium">{revisionWeek.totalTopics} distinct topics planned · about {revisionWeek.estimatedMinutes} minutes this week{revisionWeek.remainingTopics > 0 ? ` · ${revisionWeek.remainingTopics} additional topics not scheduled` : ""}</p>
               {revisionWeek.totalTopics === 0 ? (
                 <p className="text-sm text-muted-foreground">Practise a topic to generate your first weekly plan.</p>
               ) : (
@@ -181,15 +199,15 @@ function EducationConnectionsWorkspace() {
                       <p className="mb-2 text-xs text-muted-foreground">{day.tasks.length ? day.tasks.length+" suggested tasks · about "+day.minutes+" min" : "Open study day"}</p>
                       {day.tasks.map(task => (
                         <div key={task.id} className="mb-2 text-sm">
-                          <Link className="font-medium text-primary hover:underline" to={task.practicePath}>{task.subject}: {task.topic}</Link>
-                          <p className="text-xs text-muted-foreground">{task.reason === "follow-up" ? "Spaced repeat" : task.reason === "due" ? "Due for review" : "Build confidence"}</p>
+                          <Link className="font-medium text-primary hover:underline" to={task.practicePath}>{subjectLabel(task.subject)}: {task.topic}</Link>
+                          <p className="text-xs text-muted-foreground">{curriculumLabel(task.curriculum)} · {task.reason === "follow-up" ? "Spaced repeat" : task.reason === "due" ? "Due for review" : "Build confidence"}</p>
                         </div>
                       ))}
                     </div>
                   ))}
                 </div>
               )}
-              <p className="mt-3 text-xs text-muted-foreground">The plan recalculates from your saved progress and is not sent to a school or AI provider.</p>
+              <p className="mt-3 text-xs text-muted-foreground">Refresh the evidence to recalculate. The plan is not sent to a school or AI provider. Your private export below covers all sampled records, not just the selected curriculum.</p>
             </section>
 
             <section className="stem-card rounded-2xl p-5">
