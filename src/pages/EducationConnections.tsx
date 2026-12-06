@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { PartnerCoursePanel } from "@/components/learning/PartnerCoursePanel";
+import { EDUCATION_SOURCES, educationConnectionsPath, readEducationSource } from "@/lib/partnerLearning";
 import { BookOpen, Building2, Download, CalendarDays, RotateCcw, Target, Users } from "lucide-react";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { Button } from "@/components/ui/button";
@@ -30,8 +32,8 @@ function EducationConnectionsWorkspace() {
   const { user } = useAuth();
   const [membership, setMembership] = useState<InstitutionMembership[]>([]);
   const [mastery, setMastery] = useState<MasteryEvidence[]>([]);
-  const [partnerCourses, setPartnerCourses] = useState<{source_product:string;institution_name:string;curriculum:string;subject:string;valid_until:string}[]>([]);
-  const [partnerState, setPartnerState] = useState<"loading"|"ready"|"unavailable">("loading");
+  const [params] = useSearchParams();
+  const source = readEducationSource(params.get("source"));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
@@ -56,18 +58,6 @@ function EducationConnectionsWorkspace() {
         if (!cancelled) {
           setMembership((members.data || []) as unknown as InstitutionMembership[]);
           setMastery((progress.data || []) as MasteryEvidence[]);
-          // Optional staged bridge migration. Missing RPC fails closed without
-          // breaking personal revision or exposing any third-party learner data.
-          setPartnerState("loading");
-          setPartnerCourses([]);
-          void (supabase.rpc as any)("get_my_partner_course_preview")
-            .then(({data,error}: {data:unknown;error:unknown})=>{
-              if (cancelled) return;
-              if(error || !Array.isArray(data)){setPartnerState("unavailable");return;}
-              setPartnerCourses(data);
-              setPartnerState("ready");
-            })
-            .catch(()=>{if(!cancelled)setPartnerState("unavailable");});
         }
       } catch {
         if (!cancelled) setError("Your institution or learning records could not be loaded. Please retry.");
@@ -100,14 +90,16 @@ function EducationConnectionsWorkspace() {
       <main id="main-content" className="container mx-auto max-w-5xl px-4 py-8">
         <div className="mb-7">
           <div className="stem-label mb-2">Education connections</div>
-          <h1 className="stem-heading text-3xl">School & Tuition Connections</h1>
+          <h1 className="stem-heading text-3xl">Education connections</h1>
           <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
             Connect with an approved school or tuition centre, then follow your own
             STEMCoach revision priorities. STEMCoach, UniPathway, Skillfinch and TrainDirekt are the intended student access routes.
-            Verified course previews are not automatic sign-in, access grants or progress transfers.
+            Verified course previews are not automatic sign-in, access grants or progress transfers. Course mapping alone does not grant STEMCoach subscription access.
           </p>
         </div>
 
+        <nav aria-label="Filter reviewed course mappings" className="mb-4 flex flex-wrap gap-2">{EDUCATION_SOURCES.map(item => <Link key={item.id} to={educationConnectionsPath(item.id)} aria-current={source===item.id?"page":undefined} className={"inline-flex min-h-11 items-center rounded-xl border px-3 py-2 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring "+(source===item.id?"border-primary bg-primary/10 text-primary":"bg-card hover:bg-muted")}>{item.id==="standalone"?"All partner mappings":item.name}</Link>)}</nav>
+        <PartnerCoursePanel source={source}/>
         {loading && <p role="status" className="py-6 text-sm text-muted-foreground">Loading your learning records…</p>}
         {error && (
           <div role="alert" className="mb-5 rounded-xl border border-destructive/30 p-4">
@@ -198,26 +190,6 @@ function EducationConnectionsWorkspace() {
                 </div>
               )}
               <p className="mt-3 text-xs text-muted-foreground">The plan recalculates from your saved progress and is not sent to a school or AI provider.</p>
-            </section>
-
-            <section className="stem-card mb-6 rounded-2xl p-5">
-              <h2 className="mb-2 flex items-center gap-2 text-lg font-semibold"><Building2 className="h-5 w-5 text-primary" /> Verified partner course mappings</h2>
-              <p className="mb-3 text-sm text-muted-foreground">Course mapping alone does not grant STEMCoach subscription access. Every school, learner and curriculum mapping must first pass an independent operator check.</p>
-              {partnerState === "loading" ? (
-                <p role="status" className="text-sm text-muted-foreground">Checking mapped courses…</p>
-              ) : partnerState === "unavailable" ? (
-                <p className="text-sm text-muted-foreground">Partner mapping could not be verified. Retry before relying on this information.</p>
-              ) : partnerCourses.length ? (
-                <ul className="space-y-2">{partnerCourses.map((course,index) => (
-                  <li key={course.source_product+":"+course.subject+":"+index} className="rounded-xl border border-border p-3 text-sm">
-                    <span className="font-medium">{course.institution_name} · {course.subject}</span>
-                    <p className="text-xs text-muted-foreground">{course.source_product} · {course.curriculum} · Reviewed mapping; subscription activation separate</p>
-                    <p className="mt-1 text-xs text-muted-foreground">Valid until {new Date(course.valid_until).toLocaleDateString()}</p>
-                  </li>
-                ))}</ul>
-              ) : (
-                <p className="text-sm text-muted-foreground">No verified and current partner-course mapping found for this account.</p>
-              )}
             </section>
 
             <section className="stem-card rounded-2xl p-5">
