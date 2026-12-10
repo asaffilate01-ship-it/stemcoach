@@ -1,4 +1,6 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { TeacherActionInbox } from "@/components/learning/TeacherActionInbox";
+import { buildTeacherTriage, type TriageItem } from "@/lib/teacherTriage";
 import { assignmentReport, teacherReportStatus } from "@/lib/teacherReporting";
 import { useTranslation } from "react-i18next";
 import { motion } from "framer-motion";
@@ -35,6 +37,7 @@ function TeacherWorkspace() {
   const [showCreate, setShowCreate] = useState(false);
   const [classSearch, setClassSearch] = useState("");
   const [reportClass, setReportClass] = useState<string | null>(null);
+  const [reportAssignment,setReportAssignment] = useState<string|null>(null);
   const [selectedInstitutionId, setSelectedInstitutionId] = useState("");
   const [showAssign, setShowAssign] = useState<string | null>(null);
   const [showLearningPath, setShowLearningPath] = useState<string | null>(null);
@@ -237,7 +240,26 @@ function TeacherWorkspace() {
 
   const visibleClasses = classes.filter(row => [row.name, row.subject, row.curriculum, t(`subjects.names.${row.subject}`)].some(value => value.toLocaleLowerCase().includes(classSearch.trim().toLocaleLowerCase())));
   const reportPaths = learningPaths.filter(row => !reportClass || row.class_id === reportClass);
-  const reportAssignments = assignments.filter(row => !reportClass || row.class_id === reportClass);
+  const reportAssignments = assignments.filter(row => classes.some(c=>c.id===row.class_id) && row.teacher_id===user?.id && (!reportClass || row.class_id === reportClass));
+  const focusedAssignment = reportAssignments.find(row=>row.id===reportAssignment);
+  const visibleReportAssignments = focusedAssignment ? [focusedAssignment] : reportAssignments.slice(0,10);
+  const triageItems = buildTeacherTriage(user?.id || "",classes,assignments,assignmentResults,Date.now(),reportClass);
+  const focusedAssignmentId=focusedAssignment?.id;
+  useEffect(()=>{
+    if(!focusedAssignmentId)return;
+    const element=document.getElementById("assignment-report-"+focusedAssignmentId);
+    element?.focus({preventScroll:true});
+    element?.scrollIntoView?.({behavior:"auto",block:"start"});
+  },[focusedAssignmentId]);
+  const openAssignmentReport=(item:TriageItem)=>{
+    if(!triageItems.some(row=>row.assignmentId===item.assignmentId&&row.classId===item.classId))return;
+    if(reportAssignment===item.assignmentId){
+      const element=document.getElementById("assignment-report-"+item.assignmentId);
+      element?.focus({preventScroll:true});element?.scrollIntoView?.({behavior:"auto",block:"start"});
+      return;
+    }
+    setReportClass(item.classId);setReportAssignment(item.assignmentId);
+  };
   const classById = useMemo(() => new Map(classes.map((classroom) => [classroom.id, classroom])), [classes]);
   const tutorialById = useMemo(() => new Map(tutorials.map((tutorial) => [tutorial.id, tutorial])), []);
 
@@ -326,7 +348,7 @@ function TeacherWorkspace() {
                     <div className="mb-3 flex items-center justify-between"><BookOpen className="h-5 w-5 text-primary" /><button onClick={() => void copyCode(classroom.join_code)} className="flex items-center gap-1 rounded-lg bg-muted px-2 py-1 text-xs font-mono text-muted-foreground hover:text-foreground"><Copy className="h-3 w-3" />{classroom.join_code}</button></div>
                     <h2 className="mb-1 font-semibold">{classroom.name}</h2><p className="text-sm text-muted-foreground">{t(`subjects.names.${classroom.subject}`)} · {classroom.curriculum}</p>
                     <div className="mt-4 flex flex-wrap gap-2">
-                      <Button variant="outline" size="sm" onClick={() => { setReportClass(classroom.id); document.getElementById("teacher-class-reports")?.scrollIntoView({ behavior: "auto" }); }} className="gap-1.5 rounded-xl text-xs"><BarChart3 className="h-3 w-3" /> {t("teacherDashboard.analytics")}</Button>
+                      <Button variant="outline" size="sm" onClick={() => { setReportClass(classroom.id); setReportAssignment(null); document.getElementById("teacher-class-reports")?.scrollIntoView({ behavior: "auto" }); }} className="gap-1.5 rounded-xl text-xs"><BarChart3 className="h-3 w-3" /> {t("teacherDashboard.analytics")}</Button>
                       <Button variant="outline" size="sm" onClick={() => { setShowLearningPath(null); setShowAssign(classroom.id); }} className="gap-1.5 rounded-xl text-xs"><ClipboardList className="h-3 w-3" /> {t("teacherDashboard.quizAssignment")}</Button>
                       <Button size="sm" onClick={() => openLearningPathForm(classroom.id)} disabled={availableTutorials.length === 0} className="gap-1.5 rounded-xl text-xs"><Route className="h-3 w-3" /> {t("learningPaths.create")}</Button>
                     </div>
@@ -383,12 +405,13 @@ function TeacherWorkspace() {
           {classes.length > 0 && visibleClasses.length === 0 && <p role="status" className="rounded-xl border bg-card p-4 text-sm">{de?"Keine passenden Klassen":"No matching classes"}</p>}
           <section id="teacher-class-reports" className="mt-8 scroll-mt-24 rounded-xl border bg-card p-4">
             <Label htmlFor="teacher-report-class">{de?"Berichte nach Klasse":"Reports by class"}</Label>
-            <select id="teacher-report-class" className="mt-2 block min-h-11 w-full max-w-md rounded-lg border bg-background px-3 text-sm" value={reportClass || ""} onChange={e=>setReportClass(e.target.value || null)}>
+            <select id="teacher-report-class" className="mt-2 block min-h-11 w-full max-w-md rounded-lg border bg-background px-3 text-sm" value={reportClass || ""} onChange={e=>{setReportClass(e.target.value || null);setReportAssignment(null);}}>
               <option value="">{de?"Alle Klassen":"All classes"}</option>
               {classes.map(row=><option key={row.id} value={row.id}>{row.name}</option>)}
             </select>
             {reportPaths.length === 0 && reportAssignments.length === 0 && <p className="mt-3 text-sm text-muted-foreground">{de?"Keine Berichte in dieser Auswahl":"No reports in this selection"}</p>}
           </section>
+          <TeacherActionInbox items={triageItems} language={de?"de":"en"} onOpen={openAssignmentReport}/>
           {reportPaths.length > 0 && (
             <section id="learning-path-progress" className="mt-10 scroll-mt-24">
               <div className="mb-4 flex items-center gap-2"><ListChecks className="h-5 w-5 text-primary" /><h2 className="stem-heading text-xl">{t("learningPaths.progressTitle")}</h2></div>
@@ -405,14 +428,14 @@ function TeacherWorkspace() {
 
           {reportAssignments.length > 0 && (
             <section className="mt-10">
-              <h2 className="mb-4 stem-heading text-xl">{t("teacherDashboard.recentAssignments")}</h2>
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h2 className="stem-heading text-xl">{t("teacherDashboard.recentAssignments")}</h2>{focusedAssignment&&<Button type="button" variant="outline" className="min-h-11" onClick={()=>setReportAssignment(null)}>{de?"Neueste Aufgaben anzeigen":"Show recent assignments"}</Button>}</div>
               <div className="grid gap-4 lg:grid-cols-2">
-                {reportAssignments.slice(0, 10).map((assignment) => {
-                  const results = assignmentResults.filter((result) => result.assignment_id === assignment.id);
+                {visibleReportAssignments.map((assignment) => {
+                  const results = assignmentResults.filter((result) => result.assignment_id === assignment.id && result.class_id === assignment.class_id);
                   const report=assignmentReport(results);
                   const completedCount=report.completed,averageScore=report.average;
                   return (
-                    <article key={assignment.id} className="stem-card rounded-xl p-5">
+                    <article id={"assignment-report-"+assignment.id} tabIndex={-1} key={assignment.id} className="stem-card min-w-0 scroll-mt-24 rounded-xl p-5 focus-visible:ring-2 focus-visible:ring-ring">
                       <div className="flex items-start justify-between gap-3"><div><h3 className="text-sm font-semibold">{assignment.title}</h3><p className="mt-1 text-xs text-muted-foreground">{t(`subjects.names.${assignment.subject}`)} · {t("teacherDashboard.questionCount", { count: assignment.question_count })}{assignment.topics.length > 0 && ` · ${assignment.topics.join(", ")}`}</p></div>{assignment.due_date ? <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground"><Calendar className="h-3 w-3" />{new Date(assignment.due_date).toLocaleDateString()}</span> : <span className="flex shrink-0 items-center gap-1 text-xs text-success"><CheckCircle2 className="h-3 w-3" />{t("teacherDashboard.noDeadline")}</span>}</div>
                       <div className="mt-4 grid grid-cols-2 gap-3"><div className="rounded-lg bg-muted/40 p-3"><p className="text-[10px] uppercase tracking-wider text-muted-foreground">{t("teacherDashboard.learnersCompleted")}</p><p className="mt-1 text-lg font-bold">{completedCount}/{results.length}</p></div><div className="rounded-lg bg-muted/40 p-3"><p className="text-[10px] uppercase tracking-wider text-muted-foreground">{t("teacherDashboard.averageScore")}</p><p className="mt-1 text-lg font-bold">{averageScore===null?reportCopy.unknown:averageScore+"%"}</p></div></div>{report.invalid>0&&<p className="mt-2 text-xs text-muted-foreground">{reportCopy.invalid}</p>}
                       <div className="mt-3 space-y-2">{results.length === 0 ? <p className="text-xs text-muted-foreground">{t("teacherDashboard.noLearners")}</p> : results.map((result) => <div key={result.student_id} className="flex items-center justify-between rounded-lg border border-border/40 px-3 py-2 text-xs"><span className="font-medium">{result.student_name}</span><span className={result.completed_at ? "font-semibold text-success" : "text-muted-foreground"}>{result.completed_at ? `${result.score}/${result.total}` : t("teacherDashboard.answered", { answered: result.answered_count, total: result.total })}</span></div>)}</div>
