@@ -53,6 +53,7 @@ export function createInstallController() {
       }
     };
   };
+  const isRequesting = () => snapshot.status === "requesting";
   const install = async () => {
     if (!pending || snapshot.status !== "available") return;
     const prompt = pending;
@@ -63,9 +64,9 @@ export function createInstallController() {
       await prompt.prompt();
       const choice = await prompt.userChoice;
       // appinstalled is authoritative; a late browser promise cannot undo it.
-      if (scope === generation && snapshot.status === "requesting") publish(choice.outcome === "accepted" ? "requested" : "manual");
+      if (scope === generation && isRequesting()) publish(choice.outcome === "accepted" ? "requested" : "manual");
     } catch {
-      if (scope === generation && snapshot.status === "requesting") publish("failed");
+      if (scope === generation && isRequesting()) publish("failed");
     }
   };
   return {start,subscribe,getSnapshot:()=>snapshot,install};
