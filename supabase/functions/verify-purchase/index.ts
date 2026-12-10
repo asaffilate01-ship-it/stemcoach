@@ -1,7 +1,8 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "npm:stripe@17.7.0";
 import { createClient } from "npm:@supabase/supabase-js@2.57.2";
-import { corsHeadersFor, grantForPrice } from "../_shared/productCatalog.ts";
+import { corsHeadersFor } from "../_shared/productCatalog.ts";
+import { ownsPaidPackSession, validCheckoutSessionId, verifiedSinglePack } from "../_shared/billingIdentity.ts";
 
 serve(async (req) => {
   const corsHeaders = corsHeadersFor(req);
@@ -15,7 +16,7 @@ serve(async (req) => {
 
   try {
     const authHeader = req.headers.get("Authorization");
-    if (!authHeader) {
+    if (!authHeader?.startsWith("Bearer ")) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -37,7 +38,10 @@ serve(async (req) => {
     const requestBody = await req.json().catch(() => ({})) as { sessionId?: unknown };
     let sessions: Stripe.Checkout.Session[] = [];
 
-    if (typeof requestBody.sessionId === "string" && /^cs_[A-Za-z0-9_]+$/.test(requestBody.sessionId)) {
+    if (requestBody.sessionId != null && !validCheckoutSessionId(requestBody.sessionId)) {
+      return new Response(JSON.stringify({ error: "Invalid checkout session" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+    if (validCheckoutSessionId(requestBody.sessionId)) {
       sessions = [await stripe.checkout.sessions.retrieve(requestBody.sessionId)];
     } else if (user.email) {
       // Backward-compatible recovery for an older success URL. New checkouts
@@ -63,32 +67,12 @@ serve(async (req) => {
     let totalNewMockExams = 0;
 
     for (const session of sessions) {
-      if (session.payment_status !== "paid") continue;
-      // A completed payment belongs only to the account that created it. Email
-      // matching alone is not a safe ownership boundary.
-      if (session.metadata?.user_id !== user.id) continue;
-
-      let questionsGranted = 0;
-      let mockExamsGranted = 0;
-      let packType: "standard" | "topup" | null = null;
-      let region: string | null = null;
-
+      if (!ownsPaidPackSession(session, user.id)) continue;
+      if (!Number.isSafeInteger(session.amount_total) || (session.amount_total ?? -1) < 0 || !session.currency || !/^[a-z]{3}$/i.test(session.currency)) continue;
       const lineItems = await stripe.checkout.sessions.listLineItems(session.id, { limit: 5 });
-      for (const item of lineItems.data) {
-        const grant = grantForPrice(item.price?.id);
-        if (grant) {
-          const qty = item.quantity || 1;
-          questionsGranted += grant.questions * qty;
-          mockExamsGranted += grant.mockExams * qty;
-          packType = grant.pack;
-          region = grant.region;
-        }
-      }
-
-      // Unknown or mixed catalogue items never receive STEMCoach quota. The
-      // database function inserts the purchase and increments quota in one
-      // transaction, returning false when the session was already applied.
-      if (questionsGranted > 0 && packType && region) {
+      const grant = verifiedSinglePack(lineItems);
+      if (grant) {
+        const {questions: questionsGranted, mockExams: mockExamsGranted, pack: packType, region} = grant;
         const { data: applied, error: grantError } = await supabaseClient.rpc("grant_verified_purchase", {
           _user_id: user.id,
           _stripe_session_id: session.id,
@@ -121,8 +105,9 @@ serve(async (req) => {
     }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
-  } catch (error) {
-    return new Response(JSON.stringify({ error: (error as Error).message }), {
+  } catch {
+    console.error("[VERIFY-PURCHASE] Request failed");
+    return new Response(JSON.stringify({ error: "Unable to verify purchase" }), {
       status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
