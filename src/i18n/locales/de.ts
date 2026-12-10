@@ -1,6 +1,12 @@
 const de = {
   // ── Nav & Layout ──
   nav: {
+    allTools: "Alle Werkzeuge",
+    allToolsDescription: "Lernwerkzeuge und verfügbare Arbeitsbereiche öffnen.",
+    learnShort: "Lernen",
+    coachShort: "Coach",
+    progressShort: "Fortschritt",
+    studentAccess: "Schülerzugang",
     studyAgenda: "Lernübersicht",
     studyAgendaShort: "Heute",
     languageLabs: "Sprachlabor",

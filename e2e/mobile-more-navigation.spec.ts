@@ -9,3 +9,15 @@ test("mobile More menu exposes useful resources without requiring an account", a
   await clinic.click();
   await expect(page).toHaveURL(/\/qa-clinic$/);
 });
+
+test("bottom tools sheet offers public navigation and closes on selection", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "mobile-chromium", "Mobile navigation only");
+  await page.goto("/subjects");
+  await page.getByRole("navigation", { name: "Mobile navigation" }).getByRole("button", { name: "All tools" }).click();
+  const sheet = page.getByRole("dialog", { name: "All tools" });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole("link", { name: "Content", exact: true })).toHaveCount(0);
+  await sheet.getByRole("link", { name: /Q&A Clinic/i }).click();
+  await expect(page).toHaveURL(/\/qa-clinic$/);
+  await expect(sheet).not.toBeVisible();
+});
