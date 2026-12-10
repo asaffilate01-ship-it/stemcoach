@@ -221,6 +221,7 @@ function CoachWorkspace() {
     const msg = text || input.trim();
     if (!msg || busy || !threadReady || !accountId || requestScope.current.inFlight) return;
     const request = requestScope.current.begin();
+    setRevisionDraftNotice(null);
     const current = () => requestScope.current.isCurrent(request);
     setSaveError("");
     setResponseStopped(false);
