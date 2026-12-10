@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { MASCOT_IDENTITIES, STEMCOACH_IDENTITY } from "../../supabase/functions/_shared/mascotCatalog";
-import { PRODUCT_GRANTS } from "../../supabase/functions/_shared/productCatalog";
+import { PRODUCT_GRANTS, grantForPrice, requestAppOrigin } from "../../supabase/functions/_shared/productCatalog";
 import { PACKS } from "@/lib/subscriptionTiers";
 
 const root = resolve(process.cwd());
@@ -14,6 +14,22 @@ describe("release hardening", () => {
       Object.values(pack.regional).map((regional) => regional.price_id),
     );
     expect(new Set(browserPrices)).toEqual(new Set(Object.keys(PRODUCT_GRANTS)));
+  });
+
+  it("rejects inherited price keys without changing valid pack grants", () => {
+    for (const id of ["constructor","toString","__proto__","unknown",null]) expect(grantForPrice(id)).toBeNull();
+    for (const id of Object.keys(PRODUCT_GRANTS)) expect(grantForPrice(id)).toEqual(PRODUCT_GRANTS[id]);
+  });
+
+  it("restricts billing portal returns and avoids logging customer details", () => {
+    vi.stubGlobal("Deno", {env:{get:()=> "https://stemcoach.app"}});
+    try {
+      expect(requestAppOrigin(new Request("https://edge.example",{headers:{origin:"https://evil.example"}}))).toBe("https://stemcoach.app");
+      expect(requestAppOrigin(new Request("https://edge.example",{headers:{origin:"https://stemcoach.lovable.app"}}))).toBe("https://stemcoach.lovable.app");
+    } finally { vi.unstubAllGlobals(); }
+    expect(source("supabase/functions/customer-portal/index.ts")).toContain('requestAppOrigin(req)');
+    expect(source("supabase/functions/check-subscription/index.ts")).not.toContain('{ email: user.email });');
+    expect(source("supabase/functions/check-subscription/index.ts")).not.toContain('message: msg');
   });
 
   it("never trusts browser-supplied quota metadata", () => {

@@ -43,7 +43,7 @@ export const PRODUCT_GRANTS: Readonly<Record<string, ProductGrant>> = Object.fre
 
 export function grantForPrice(priceId: unknown): ProductGrant | null {
   if (typeof priceId !== "string") return null;
-  return PRODUCT_GRANTS[priceId] ?? null;
+  return Object.prototype.hasOwnProperty.call(PRODUCT_GRANTS, priceId) ? PRODUCT_GRANTS[priceId] : null;
 }
 
 export function allowedAppOrigins(): Set<string> {
