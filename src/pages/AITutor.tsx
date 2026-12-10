@@ -19,6 +19,7 @@ import { normalizeLanguage } from "@/i18n/language";
 import { COACH_SUBJECT_IDS, isCoachSubject, resolveCoachTutorial, buildCoachStudyActions } from "@/lib/coachStudyActions";
 import { CoachRequestScope, normaliseCoachThread, type CoachMessage as Msg } from "@/lib/coachThread";
 import { readCoachStream } from "@/lib/coachStream";
+import { readRevisionCoachDraft } from "@/lib/revisionCoachHandoff";
 import { StudyCalculator } from "@/components/qa/StudyCalculator";
 import { COACH_MODES, type CoachMode } from "../../supabase/functions/_shared/coachModes";
 
@@ -36,7 +37,7 @@ function CoachWorkspace() {
   const { t, i18n } = useTranslation();
   const reducedMotion = useReducedMotion();
   useDocumentTitle(t("nav.aiTutor"));
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const { canUseCoaching, loading: quotaLoading, error: quotaError, refresh: refreshQuota } = useQuotaGate();
   const navigate = useNavigate();
   const location = useLocation();
@@ -46,6 +47,7 @@ function CoachWorkspace() {
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [mode, setMode] = useState<CoachMode>("explain");
+  const [revisionDraftNotice, setRevisionDraftNotice] = useState<"ready" | "unavailable" | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [canStop, setCanStop] = useState(false);
   const [responseStopped, setResponseStopped] = useState(false);
@@ -87,9 +89,24 @@ function CoachWorkspace() {
   const activeTutorial = requestedTutorial?.subject === subjectId ? requestedTutorial : null;
 
   const accountId = user?.id;
+  useEffect(() => {
+    const handoff = (location.state as { revisionHandoff?: unknown } | null)?.revisionHandoff;
+    if (handoff === undefined || authLoading || curriculumLoading) return;
+    const draft = !curriculumError ? readRevisionCoachDraft(handoff, accountId, requestedSubject, curriculumId, i18n.resolvedLanguage || i18n.language || "en") : null;
+    if (draft && isCoachSubject(requestedSubject)) {
+      setSubjectId(requestedSubject);
+      setInput(draft);
+      setMode("hint");
+      setRevisionDraftNotice("ready");
+    } else {
+      setRevisionDraftNotice("unavailable");
+    }
+    // Consume history state once. Never replay a different account's draft.
+    navigate(location.pathname + location.search, { replace: true, state: null });
+  }, [accountId, authLoading, curriculumId, curriculumLoading, curriculumError, i18n.resolvedLanguage, i18n.language, location.pathname, location.search, location.state, navigate, requestedSubject]);
   const threadReady = !conversationLoading && loadedSubject === subjectId && !threadError && canUseCoaching && !curriculumLoading && !curriculumError;
   const busy = isLoading || clearing || conversationLoading;
-  const studyActions = buildCoachStudyActions(subjectId, activeTutorial?.id);
+  const studyActions = buildCoachStudyActions(subjectId, activeTutorial?.id, !curriculumLoading && !curriculumError ? curriculumId : null);
   const navigationBlocked = busy || Boolean(input.trim());
 
   const persistConversation = async (thread: Msg[], request: AbortController) => {
@@ -348,6 +365,7 @@ function CoachWorkspace() {
               </div>
             </div>
           </section>
+          {revisionDraftNotice && <p role="status" className="rounded-xl border bg-card p-3 text-sm text-muted-foreground">{t(revisionDraftNotice === "ready" ? "agenda.draftReady" : "agenda.draftUnavailable")}</p>}
           <nav aria-labelledby="coach-study-actions-title" className="rounded-xl border bg-card px-3 py-3 sm:px-4">
             <div className="flex flex-wrap items-baseline justify-between gap-1">
               <h2 id="coach-study-actions-title" className="text-sm font-semibold">{t("coach.studyActions.title")}</h2>
