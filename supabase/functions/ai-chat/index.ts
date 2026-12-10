@@ -3,6 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.57.2";
 import { findTutorialContext } from "../_shared/tutorialCatalog.ts";
 import { coachModeInstruction } from "../_shared/coachModes.ts";
 import { requestCoachCompletion } from "../_shared/coachProviders.ts";
+import { scopedCoachTurns, resolveCurriculumScope, coachWeakTopics } from "../_shared/coachScope.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": Deno.env.get("APP_ORIGIN") || "https://stemcoach.app",
@@ -51,7 +52,7 @@ serve(async (req) => {
 
   try {
     const authHeader = req.headers.get("Authorization");
-    if (!authHeader) {
+    if (!authHeader?.startsWith("Bearer ")) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -83,7 +84,7 @@ serve(async (req) => {
       { _user_id: userData.user.id, _max_requests: 20, _window_seconds: 60 },
     );
     if (distributedRateError) {
-      console.error("Distributed coach rate limit failed:", distributedRateError.message);
+      console.error("Distributed coach rate limit failed");
       return new Response(JSON.stringify({ error: "Coaching is temporarily unavailable" }), {
         status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -109,12 +110,9 @@ serve(async (req) => {
       });
     }
 
-    const sanitizedMessages = messages.slice(-20).filter((m: unknown) => m !== null && typeof m === "object" && !Array.isArray(m)).map((m: any) => ({
-      role: m.role === "assistant" ? "assistant" : "user",
-      content: typeof m.content === "string" ? m.content.slice(0, 4000) : "",
-    })).filter((message: { content: string }) => message.content.trim().length > 0);
-    if (sanitizedMessages.length === 0 || sanitizedMessages[sanitizedMessages.length - 1].role !== "user") {
-      return new Response(JSON.stringify({ error: "A non-empty user message is required at the end of the conversation" }), {
+    const sanitizedMessages = scopedCoachTurns(messages);
+    if (!sanitizedMessages) {
+      return new Response(JSON.stringify({ error: "A valid user question and supported conversation roles are required" }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
@@ -129,17 +127,15 @@ serve(async (req) => {
       ? RESPONSE_LANGUAGES[requestedLanguage]
       : RESPONSE_LANGUAGES.en;
 
-    const [preferencesResult, missedAttemptsResult, quotaResult] = await Promise.all([
+    const [preferencesResult, quotaResult] = await Promise.all([
       supabase.from("user_preferences").select("curriculum").eq("user_id", userData.user.id).maybeSingle(),
-      supabase.from("attempts")
-        .select("created_at, questions!inner(subject,topic,subtopic)")
-        .eq("user_id", userData.user.id)
-        .eq("correct", false)
-        .eq("questions.subject", subjectId)
-        .order("created_at", { ascending: false })
-        .limit(40),
       supabase.from("user_quotas").select("total_questions, subjects").eq("user_id", userData.user.id).maybeSingle(),
     ]);
+    if (preferencesResult.error || quotaResult.error) {
+      return new Response(JSON.stringify({ error: "Unable to verify coaching access or curriculum" }), {
+        status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     if (!quotaResult.data || quotaResult.data.total_questions <= 0) {
       return new Response(JSON.stringify({ error: "Coaching requires an active question pack" }), {
@@ -152,27 +148,23 @@ serve(async (req) => {
       });
     }
 
-    const storedCurriculum = preferencesResult.data?.curriculum;
-    const curriculum = typeof storedCurriculum === "string" && /^[a-z0-9-]{2,80}$/.test(storedCurriculum)
-      ? storedCurriculum
-      : typeof requestedCurriculum === "string" && /^[a-z0-9-]{2,80}$/.test(requestedCurriculum)
-        ? requestedCurriculum
-        : "international";
-
-    const weakTopicCounts = new Map<string, number>();
-    for (const attempt of missedAttemptsResult.data || []) {
-      const joined = Array.isArray((attempt as any).questions)
-        ? (attempt as any).questions[0]
-        : (attempt as any).questions;
-      const topic = typeof joined?.topic === "string" ? joined.topic.slice(0, 100) : "";
-      const subtopic = typeof joined?.subtopic === "string" ? joined.subtopic.slice(0, 100) : "";
-      const label = subtopic && subtopic !== topic ? `${topic} — ${subtopic}` : topic;
-      if (label) weakTopicCounts.set(label, (weakTopicCounts.get(label) || 0) + 1);
+    const scope = resolveCurriculumScope(preferencesResult.data?.curriculum, requestedCurriculum);
+    if (!scope) {
+      return new Response(JSON.stringify({ error: "Curriculum changed or could not be verified. Refresh your workspace." }), {
+        status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
-    const weakTopics = [...weakTopicCounts.entries()]
-      .sort((left, right) => right[1] - left[1])
-      .slice(0, 5)
-      .map(([topic, misses]) => `${topic} (${misses} recent miss${misses === 1 ? "" : "es"})`);
+    const curriculum = scope.teaching;
+    const missedAttemptsResult = scope.verified ? await supabase.from("attempts")
+      .select("created_at, questions!inner(subject,curriculum,topic,subtopic)")
+      .eq("user_id", userData.user.id)
+      .eq("correct", false)
+      .eq("questions.subject", subjectId)
+      .eq("questions.curriculum", scope.verified)
+      .order("created_at", { ascending: false })
+      .limit(40) : null;
+    const weakTopics = missedAttemptsResult && !missedAttemptsResult.error
+      ? coachWeakTopics(missedAttemptsResult.data, subjectId, scope.verified) : [];
 
     const learnerContext = weakTopics.length
       ? `Recent weak-topic evidence: ${weakTopics.join("; ")}. Use this only when relevant and never imply a diagnosis or certainty from limited attempt data.`
