@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { navItems, visibleNavigationGroups } from "@/lib/navigationCatalog";
 
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
 const roleMigration = read("supabase/migrations/20260830222900_add_content_reviewer_role.sql");
@@ -8,7 +9,6 @@ const authorizationMigration = read("supabase/migrations/20260830222930_reviewer
 const operations = read("supabase/migrations/20260830230000_review_team_operations.sql");
 const adminPage = read("src/pages/AdminQuestions.tsx");
 const routes = read("src/App.tsx");
-const header = read("src/components/layout/AppHeader.tsx");
 
 describe("least-privilege academic reviewer team", () => {
   it("adds a dedicated reviewer role without granting administrator access", () => {
@@ -16,7 +16,10 @@ describe("least-privilege academic reviewer team", () => {
     expect(roleMigration).not.toContain("'reviewer'::public.app_role");
     expect(authorizationMigration).toContain("can_review_questions");
     expect(routes).toContain('allowedRoles={["admin", "reviewer"]}');
-    expect(header).toContain('roles: ["admin", "reviewer"]');
+    expect(navItems.find(item => item.to === "/admin/questions")?.roles).toEqual(["admin", "reviewer"]);
+    const reviewerLinks = visibleNavigationGroups({signedIn:true,rolesLoading:false,roles:["reviewer"]}).flatMap(group=>group.items.map(item=>item.to));
+    expect(reviewerLinks).toContain("/admin/questions");
+    expect(reviewerLinks).not.toContain("/admin/generate");
     expect(adminPage).toContain("{isAdmin && <CSVImport />}");
     expect(adminPage).toContain("{isAdmin && <button");
   });

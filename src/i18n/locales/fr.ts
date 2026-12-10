@@ -1,6 +1,12 @@
 const fr = {
   // ── Nav & Layout ──
   nav: {
+    allTools: "Tous les outils",
+    allToolsDescription: "Ouvrir les outils et espaces disponibles.",
+    learnShort: "Apprendre",
+    coachShort: "Coach",
+    progressShort: "Progrès",
+    studentAccess: "Accès étudiant",
     studyAgenda: "Programme de révision",
     studyAgendaShort: "Aujourd'hui",
     languageLabs: "Laboratoire de langues",

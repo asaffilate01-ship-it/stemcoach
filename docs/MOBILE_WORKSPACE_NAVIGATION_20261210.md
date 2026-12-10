@@ -1,0 +1,3 @@
+# Role-aware mobile navigation
+
+The learner has Today, Learn, Coach, Progress and More. Teacher, parent and content workspaces use existing role-specific destinations. Both header and bottom sheet draw from one navigation catalogue; the More sheet closes on selection, offers all eligible workspaces, and resets on account/role verification changes. The shared tuition route still has its own authorization; a multi-role user can switch to another role workspace through More. No route grants, schema, provider, billing or data-sharing changes. Menu visibility is not authorization. Verify actual native/installed PWA devices, landscape/tablet and keyboard before release; this is a source-level improvement.
