@@ -1,6 +1,8 @@
 const fr = {
   // ── Nav & Layout ──
   nav: {
+    studyAgenda: "Programme de révision",
+    studyAgendaShort: "Aujourd'hui",
     languageLabs: "Laboratoire de langues",
     virtualLabs: "Laboratoires virtuels",
     more: "Plus",
@@ -56,6 +58,16 @@ const fr = {
     groupResources: "Ressources",
     soon: "Bientôt",
     toggleTheme: "Changer de thème",
+  },
+  agenda: {
+    intro: "Ton espace de révision autonome. Choisis une durée réaliste et ouvre les exercices du programme correspondant à tes acquis.",
+    tools: "Outils de révision",
+    tuition: "Plans de tutorat",
+    partners: "Partenaires éducatifs",
+    askCoach: "Préparer une question au coach",
+    coachNotice: "Un brouillon est disponible pour les matières prises en charge dans ton programme actuel vérifié. Son ouverture ne contacte pas le service d'IA.",
+    draftReady: "Ta question est prête à être modifiée. Rien n'est envoyé avant ton accord.",
+    draftUnavailable: "Le brouillon n'a pas été restauré, car le compte ou le programme n'a pas pu être vérifié.",
   },
   qa: {
     retainedReviewNotice: "Les questions auxquelles vous venez de répondre restent visibles jusqu’au changement de filtre pour vous laisser lire les solutions. Elles ne comptent pas dans les totaux des questions inédites ou à réviser.",
