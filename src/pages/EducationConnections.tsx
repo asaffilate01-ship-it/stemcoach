@@ -7,6 +7,9 @@ import { launchCurricula, launchSubjects } from "@/lib/launchDiscovery";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
+import { useLearnerCurriculum } from "@/hooks/useLearnerCurriculum";
+import { buildRevisionCoachHandoff } from "@/lib/revisionCoachHandoff";
+import { useTranslation } from "react-i18next";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -22,15 +25,17 @@ type InstitutionMembership = {
   tenants: { name?: string; slug?: string } | { name?: string; slug?: string }[] | null;
 };
 
-export default function EducationConnections() {
+export default function EducationConnections({ agendaOnly = false }: { agendaOnly?: boolean }) {
   const { user, loading } = useAuth();
   if (loading || !user) return <div className="min-h-screen bg-background"><AppHeader/><main id="main-content" role="status" className="mx-auto max-w-5xl px-4 py-8">Loading your learning records…</main></div>;
-  return <EducationConnectionsWorkspace key={user.id} />;
+  return <EducationConnectionsWorkspace key={JSON.stringify([user.id,agendaOnly])} agendaOnly={agendaOnly} />;
 }
 
-function EducationConnectionsWorkspace() {
-  useDocumentTitle("School & Tuition Connections");
+function EducationConnectionsWorkspace({ agendaOnly }: { agendaOnly: boolean }) {
+  const { t } = useTranslation();
+  useDocumentTitle(agendaOnly ? t("nav.studyAgenda") : "School & Tuition Connections");
   const { user } = useAuth();
+  const { curriculumId, loading: curriculumLoading, error: curriculumError } = useLearnerCurriculum();
   const [membership, setMembership] = useState<InstitutionMembership[]>([]);
   const [mastery, setMastery] = useState<MasteryEvidence[]>([]);
   const [params] = useSearchParams();
@@ -52,7 +57,7 @@ function EducationConnectionsWorkspace() {
         // Both queries are authorised on the signed-in STEMCoach account only.
         // No SchoolDash/UniPathway API or credentials are contacted from the browser.
         const [members, progress] = await Promise.all([
-          supabase.from("tenant_members")
+          agendaOnly ? Promise.resolve({ data: [], error: null }) : supabase.from("tenant_members")
             .select("tenant_id, role, status, tenants(name,slug)")
             .eq("user_id", user.id).limit(30),
           (supabase.rpc as any)("get_learner_mastery_dashboard", { _curriculum: null }),
@@ -65,14 +70,14 @@ function EducationConnectionsWorkspace() {
           setCheckedAt(new Date());
         }
       } catch {
-        if (!cancelled) setError("Your institution or learning records could not be loaded. Please retry.");
+        if (!cancelled) setError(agendaOnly ? "Your learning evidence could not be loaded. Please retry." : "Your institution or learning records could not be loaded. Please retry.");
       } finally {
         if (!cancelled) setLoading(false);
       }
     };
     void load();
     return () => { cancelled = true; };
-  }, [user?.id, reload]);
+  }, [user?.id, reload, agendaOnly]);
 
   const curriculumOptions = useMemo(() => launchCurricula.filter(item => mastery.some(row => isSupportedRevisionEvidence(row) && row.curriculum === item.id)), [mastery]);
   const selectedCurriculum = curriculumOptions.some(item=>item.id===curriculumFilter) ? curriculumFilter : "";
@@ -99,7 +104,7 @@ function EducationConnectionsWorkspace() {
     <div className="min-h-screen bg-background">
       <AppHeader />
       <main id="main-content" className="container mx-auto max-w-5xl px-4 py-8">
-        <div className="mb-7">
+        {agendaOnly ? <header className="mb-5 rounded-2xl border border-primary/20 bg-card p-4 sm:p-6"><p className="stem-label mb-2">{t("nav.studyAgenda")}</p><h1 className="stem-heading text-2xl sm:text-3xl">{t("nav.studyAgenda")}</h1><p className="mt-2 max-w-2xl text-sm text-muted-foreground">{t("agenda.intro")}</p><nav aria-label={t("agenda.tools")} className="mt-4 flex flex-wrap gap-2">{[{to:"/flashcards",label:t("nav.flashcards")},{to:"/my-classes",label:t("nav.myClasses")},{to:"/learning-plan",label:t("agenda.tuition")},{to:"/mastery",label:t("nav.mastery")},{to:"/education-connections",label:t("agenda.partners")}].map(item=><Button key={item.to} asChild variant="outline" className="min-h-11 whitespace-normal"><Link to={item.to}>{item.label}</Link></Button>)}</nav></header> : <><div className="mb-7">
           <div className="stem-label mb-2">Education connections</div>
           <h1 className="stem-heading text-3xl">Education connections</h1>
           <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
@@ -110,7 +115,7 @@ function EducationConnectionsWorkspace() {
         </div>
 
         <nav aria-label="Filter reviewed course mappings" className="mb-4 flex flex-wrap gap-2">{EDUCATION_SOURCES.map(item => <Link key={item.id} to={educationConnectionsPath(item.id)} aria-current={source===item.id?"page":undefined} className={"inline-flex min-h-11 items-center rounded-xl border px-3 py-2 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring "+(source===item.id?"border-primary bg-primary/10 text-primary":"bg-card hover:bg-muted")}>{item.id==="standalone"?"All partner mappings":item.name}</Link>)}</nav>
-        <PartnerCoursePanel source={source}/>
+        <PartnerCoursePanel source={source}/></> }
         {loading && <p role="status" className="py-6 text-sm text-muted-foreground">Loading your learning records…</p>}
         {error && (
           <div role="alert" className="mb-5 rounded-xl border border-destructive/30 p-4">
@@ -126,10 +131,10 @@ function EducationConnectionsWorkspace() {
             <section aria-labelledby="revision-agenda-title" className="mb-6 min-w-0 rounded-2xl border border-primary/20 bg-primary/5 p-4 sm:p-6">
               <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="stem-label mb-1">Your study agenda</p><h2 id="revision-agenda-title" className="text-xl font-semibold">Today’s revision</h2><p className="mt-1 text-sm text-muted-foreground">Based on your own saved evidence. These suggestions do not change assignments or grades.</p></div><Button type="button" variant="outline" className="min-h-11 gap-2" onClick={()=>setReload(v=>v+1)}><RotateCcw aria-hidden="true" className="h-4 w-4"/>Refresh evidence</Button></div>
               <div className="my-4 grid gap-3 sm:grid-cols-2"><label className="block text-sm font-medium">Curriculum<select value={selectedCurriculum} onChange={event=>setCurriculumFilter(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border bg-background px-3 text-sm"><option value="">All supported curricula</option>{curriculumOptions.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</select></label><label className="block text-sm font-medium">Daily study time<select value={dailyLimit} onChange={event=>setDailyLimit(Number(event.target.value))} className="mt-1 min-h-11 w-full rounded-xl border bg-background px-3 text-sm">{[1,2,3,4].map(n=><option key={n} value={n}>{n*15} minutes · up to {n} tasks</option>)}</select></label></div>
-              <p className="mb-3 text-xs text-muted-foreground">Checked {checkedAt.toLocaleString()} · recommendations use a bounded sample of up to 500 mastery records. Partner filters above only filter course mappings, not your study evidence.</p>
-              {today.tasks.length ? <><div className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-sm font-medium"><span>{today.tasks.length} suggested activities</span><span>About {today.minutes} minutes</span></div><ul className="grid gap-2 md:grid-cols-2">{today.tasks.map(task=><li key={task.id} className="min-w-0 rounded-xl border bg-card p-4"><p className="text-xs text-muted-foreground">{curriculumLabel(task.curriculum)} · {subjectLabel(task.subject)}</p><h3 className="mt-1 break-words font-semibold">{task.topic}</h3><p className="mt-1 text-sm text-muted-foreground">{task.reason==="due"?"Review due":"Build confidence"} · {task.estimatedMinutes} min</p><Button asChild className="mt-3 min-h-11 w-full gap-2 whitespace-normal"><Link to={task.practicePath}>Practise topic <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0"/></Link></Button></li>)}</ul></> : <div className="rounded-xl border bg-card p-4"><p className="text-sm text-muted-foreground">No supported revision topics in this selection yet. Start a practice activity to build your learning evidence.</p><Button asChild variant="outline" className="mt-3 min-h-11"><Link to="/subjects">Browse subjects</Link></Button></div>}
+              <p className="mb-3 text-xs text-muted-foreground">Checked {checkedAt.toLocaleString()} · recommendations use a bounded sample of up to 500 mastery records. {!agendaOnly && "Partner filters above only filter course mappings, not your study evidence."}</p>
+              {today.tasks.length ? <><div className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-sm font-medium"><span>{today.tasks.length} suggested activities</span><span>About {today.minutes} minutes</span></div><ul className="grid gap-2 md:grid-cols-2">{today.tasks.map(task=>{const handoff = !curriculumLoading && !curriculumError ? buildRevisionCoachHandoff(user?.id,task.subject,task.curriculum,task.topic,curriculumId) : null;return <li key={task.id} className="min-w-0 rounded-xl border bg-card p-4"><p className="text-xs text-muted-foreground">{curriculumLabel(task.curriculum)} · {subjectLabel(task.subject)}</p><h3 className="mt-1 break-words font-semibold">{task.topic}</h3><p className="mt-1 text-sm text-muted-foreground">{task.reason==="due"?"Review due":"Build confidence"} · {task.estimatedMinutes} min</p><Button asChild className="mt-3 min-h-11 w-full gap-2 whitespace-normal"><Link to={task.practicePath}>Practise topic <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0"/></Link></Button>{handoff&&<Button asChild variant="outline" className="mt-2 min-h-11 w-full whitespace-normal"><Link to={handoff.path} state={handoff.state}>{t("agenda.askCoach")}</Link></Button>}</li>;})}</ul></> : <div className="rounded-xl border bg-card p-4"><p className="text-sm text-muted-foreground">No supported revision topics in this selection yet. Start a practice activity to build your learning evidence.</p><Button asChild variant="outline" className="mt-3 min-h-11"><Link to="/subjects">Browse subjects</Link></Button></div>}
             </section>
-            <section className="stem-card mb-6 rounded-2xl p-5">
+            {!agendaOnly && <section className="stem-card mb-6 rounded-2xl p-5">
               <h2 className="mb-2 flex items-center gap-2 text-lg font-semibold"><Building2 className="h-5 w-5 text-primary" /> My institutions</h2>
               <p className="mb-4 text-xs text-muted-foreground">
                 A code or visit from another platform never approves school membership.
@@ -153,7 +158,7 @@ function EducationConnectionsWorkspace() {
               <Button asChild variant="outline" className="gap-2">
                 <Link to="/join-institution"><Users className="h-4 w-4" /> Request institution access</Link>
               </Button>
-            </section>
+            </section>}
 
             <section className="stem-card mb-6 rounded-2xl p-5">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -207,6 +212,7 @@ function EducationConnectionsWorkspace() {
                   ))}
                 </div>
               )}
+              {agendaOnly&&<p className="mt-3 text-xs text-muted-foreground">{t("agenda.coachNotice")}</p>}
               <p className="mt-3 text-xs text-muted-foreground">Refresh the evidence to recalculate. The plan is not sent to a school or AI provider. Your private export below covers all sampled records, not just the selected curriculum.</p>
             </section>
 
