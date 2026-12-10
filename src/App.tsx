@@ -166,6 +166,7 @@ const App = () => {
                     <Route path="/progress-report" element={<ProtectedRoute><ProgressReports /></ProtectedRoute>} />
                     <Route path="/mastery" element={<ProtectedRoute><Mastery /></ProtectedRoute>} />
                     <Route path="/education-connections" element={<ProtectedRoute><EducationConnections /></ProtectedRoute>} />
+                    <Route path="/study-agenda" element={<ProtectedRoute allowedRoles={["student", "admin"]}><EducationConnections agendaOnly /></ProtectedRoute>} />
                     <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
 
                     {/* Role-protected */}
