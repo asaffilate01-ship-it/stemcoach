@@ -15,7 +15,7 @@ WITH required_relations(name,kind) AS (
   VALUES ('public.grant_verified_purchase(uuid,text,text,integer,integer,integer,text,text)','service'),
     ('public.consume_coach_rate_limit(uuid,integer,integer)','service'),
     ('public.increment_mock_exams_used(uuid)','service'),
-    ('public.issue_certificate(uuid,text,text,text,integer)','inspect'),
+    ('public.issue_certificate','inspect'),
     ('public.get_learner_mastery_dashboard(text)','authenticated'),
     ('public.get_my_partner_course_preview()','authenticated'),
     ('public.get_content_release_readiness()','authenticated'),
@@ -42,13 +42,16 @@ WITH required_relations(name,kind) AS (
   FROM required_relations r CROSS JOIN roles
   LEFT JOIN pg_catalog.pg_class c ON c.oid=pg_catalog.to_regclass(r.name)
 ), function_evidence AS (
-  SELECT f.signature,f.access,p.oid,p.prosecdef,
-    EXISTS(SELECT 1 FROM unnest(p.proconfig) option WHERE option LIKE 'search_path=%') AS search_path_set,
+  SELECT CASE WHEN f.signature='public.issue_certificate' AND p.oid IS NOT NULL THEN
+      'public.issue_certificate('||pg_catalog.pg_get_function_identity_arguments(p.oid)||')' ELSE f.signature END AS signature,
+    f.access,p.oid,p.prosecdef,
+    EXISTS(SELECT 1 FROM unnest(p.proconfig) AS config(setting) WHERE setting LIKE 'search_path=%') AS search_path_set,
     pg_catalog.has_function_privilege(roles.anon_id,p.oid,'EXECUTE') AS anon_execute,
     pg_catalog.has_function_privilege(roles.authenticated_id,p.oid,'EXECUTE') AS authenticated_execute,
     pg_catalog.has_function_privilege(roles.service_id,p.oid,'EXECUTE') AS service_execute
   FROM required_functions f CROSS JOIN roles
-  LEFT JOIN pg_catalog.pg_proc p ON p.oid=pg_catalog.to_regprocedure(f.signature)
+  LEFT JOIN pg_catalog.pg_proc p ON p.oid=pg_catalog.to_regprocedure(CASE WHEN f.access='inspect' THEN NULL ELSE f.signature END)
+    OR (f.signature='public.issue_certificate' AND p.proname='issue_certificate' AND p.pronamespace=pg_catalog.to_regnamespace('public'))
 )
 SELECT 'roles'::text AS kind,'Supabase database roles'::text AS object,
   CASE WHEN anon_id IS NULL OR authenticated_id IS NULL OR service_id IS NULL THEN 'review' ELSE 'observed' END AS status,
