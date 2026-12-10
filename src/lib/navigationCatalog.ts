@@ -47,6 +47,7 @@ export const navItems: NavItem[] = [
   { to: "/teacher", labelKey: "nav.teacher", label: "Teacher", icon: Users, roles: ["teacher"], variant: "primary" },
   { to: "/institution", labelKey: "nav.myInstitution", label: "My Institution", icon: Building2, group: "classes", variant: "purple", roles: ["student", "teacher", "admin"] },
   { to: "/education-partners", labelKey: "nav.studentAccess", label: "Student access", icon: Building2, group: "resources", variant: "primary" },
+  { to: "/integration-centre", labelKey: "nav.integrationCentre", label: "Integration centre", icon: Building2, group: "resources" },
   { to: "/education-connections", labelKey: "agenda.partners", label: "Education connections", icon: Building2, group: "classes", roles: ["student", "admin"], variant: "primary" },
   { to: "/join-institution", labelKey: "nav.joinInstitution", label: "Join Institution", icon: Building2, group: "classes", variant: "purple", roles: ["student", "teacher", "admin"] },
   { to: "/admin/generate", labelKey: "nav.generate", label: "Generate", icon: Sparkles, roles: ["admin"], variant: "warning" },

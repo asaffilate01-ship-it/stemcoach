@@ -18,7 +18,7 @@ export default function EducationPartners() {
       <h1 className="stem-heading text-2xl sm:text-4xl">Learn independently or alongside your course</h1>
       <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">One STEMCoach learning workspace for independent study and approved education partner students. Your school or training provider manages its own enrolments and any sponsored benefit.</p>
     </header>
-    <nav aria-label="Choose your learning route" className="my-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <nav aria-label="Choose your learning route" className="my-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
       {EDUCATION_SOURCES.map(item => <Link key={item.id} to={educationEntryPath(item.id)} aria-current={source === item.id ? "page" : undefined} className={"min-w-0 rounded-2xl border p-4 text-left focus-visible:ring-2 focus-visible:ring-ring " + (source === item.id ? "border-primary bg-primary/5" : "bg-card hover:border-primary/40")}>
         {item.id === "standalone" ? <BookOpen aria-hidden="true" className="mb-3 h-6 w-6 text-primary"/> : <GraduationCap aria-hidden="true" className="mb-3 h-6 w-6 text-primary"/>}
         <h2 className="font-semibold">{item.name}</h2><p className="mt-2 text-sm text-muted-foreground">{item.description}</p>
@@ -34,5 +34,6 @@ export default function EducationPartners() {
       </div>
       <aside className="rounded-xl border bg-muted/30 p-4"><h3 className="flex items-center gap-2 font-semibold"><ShieldCheck aria-hidden="true" className="h-5 w-5 shrink-0 text-primary"/>Your account stays yours</h3><p className="mt-2 text-sm leading-6 text-muted-foreground">No personal records, enrolment IDs, credentials or grades are transferred through this link. Official assessments stay with your education provider. Contact your provider if your sponsored access is missing.</p></aside>
     </section>
+    <section className="mt-5 rounded-2xl border bg-card p-5 sm:flex sm:items-center sm:justify-between sm:gap-4"><div><h2 className="font-semibold">For schools, tuition centres and education applications</h2><p className="mt-1 text-sm text-muted-foreground">Create a public discovery link and review the steps for verified institutional access.</p></div><Button asChild variant="outline" className="mt-3 min-h-11 shrink-0 sm:mt-0"><Link to="/integration-centre">Integration centre</Link></Button></section>
   </main></div>;
 }

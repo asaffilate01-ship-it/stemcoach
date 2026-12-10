@@ -1,6 +1,7 @@
 const en = {
   // ── Nav & Layout ──
   nav: {
+    integrationCentre: "Integration centre",
     allTools: "All tools",
     allToolsDescription: "Open learning tools and available workspaces.",
     learnShort: "Learn",
