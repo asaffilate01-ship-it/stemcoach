@@ -2,6 +2,7 @@ import { Fragment, useEffect, type ReactNode } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { safePracticeReturn } from "@/lib/launchPractice";
+import { safeStudyAgendaReturn } from "@/lib/workspaceNavigation";
 import { useUserRole } from "@/hooks/useUserRole";
 import type { Database } from "@/integrations/supabase/types";
 
@@ -21,7 +22,7 @@ export function ProtectedRoute({ children, requiredRole, allowedRoles }: Protect
 
   useEffect(() => {
     if (!loading && !user) {
-      const returnTo = safePracticeReturn(location.pathname + location.search);
+      const returnTo = safePracticeReturn(location.pathname + location.search) || safeStudyAgendaReturn(location.pathname + location.search);
       navigate("/auth", { replace: true, state: returnTo ? { returnTo } : undefined });
     }
   }, [user, loading, navigate, location.pathname, location.search]);

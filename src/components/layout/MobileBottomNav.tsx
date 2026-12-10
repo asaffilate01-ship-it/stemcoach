@@ -2,18 +2,20 @@ import { Link, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@/hooks/useAuth";
 import { useUserRole } from "@/hooks/useUserRole";
-import { Home, BookOpen, Bot, GraduationCap, LayoutDashboard } from "lucide-react";
-import { workspaceDestination, currentWorkspaceDestination, isWorkspacePath } from "@/lib/workspaceNavigation";
+import { Home, BookOpen, Bot, GraduationCap, LayoutDashboard, CalendarDays } from "lucide-react";
+import { workspaceDestination, currentWorkspaceDestination, isWorkspacePath, canUseStudyAgenda } from "@/lib/workspaceNavigation";
 
 export function MobileBottomNav() {
   const { pathname } = useLocation();
   const { user, loading } = useAuth();
-  const { roles, loading: rolesLoading } = useUserRole();
+  const { roles, loading: rolesLoading, error: rolesError } = useUserRole();
   const { t } = useTranslation();
-  const defaultWorkspace = !loading && user && !rolesLoading ? workspaceDestination(roles) : null;
+  const defaultWorkspace = !loading && user && !rolesLoading && !rolesError ? workspaceDestination(roles) : null;
   const workspace = defaultWorkspace ? currentWorkspaceDestination(roles, pathname) : null;
   const learning = [
-    { to: "/home", label: "nav.home", icon: Home },
+    ...(workspace?.to === "/dashboard" && canUseStudyAgenda(roles)
+      ? [{ to: "/study-agenda", label: "nav.studyAgendaShort", icon: CalendarDays }]
+      : [{ to: "/home", label: "nav.home", icon: Home }]),
     { to: "/subjects", label: "nav.subjects", icon: BookOpen },
     { to: "/ai-tutor", label: "nav.aiTutor", icon: Bot },
     { to: "/mock-exam", label: "nav.mockExam", icon: GraduationCap },

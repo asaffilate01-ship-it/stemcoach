@@ -1,5 +1,6 @@
 import { safePracticeReturn } from "@/lib/launchPractice";
 import { safeEducationReturn } from "@/lib/partnerLearning";
+import { safeStudyAgendaReturn, canUseStudyAgenda } from "@/lib/workspaceNavigation";
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -38,6 +39,7 @@ export default function Auth() {
 
   const practiceReturn = safePracticeReturn(requestedReturn);
   const educationReturn = safeEducationReturn(requestedReturn);
+  const agendaReturn = safeStudyAgendaReturn(requestedReturn);
 
   const authErrorMessage = (error: { code?: string }) => {
     if (error.code === "invalid_credentials") return t("auth.errors.invalidCredentials");
@@ -118,6 +120,7 @@ export default function Auth() {
           .eq("user_id", user.id);
 
         const userRole = roles?.[0]?.role;
+        if (agendaReturn && canUseStudyAgenda((roles || []).map(row => row.role))) { navigate(agendaReturn); return; }
         if (educationReturn && roles?.some(row => row.role === "student")) { navigate(educationReturn); return; }
         if (practiceReturn && roles?.some(row => row.role === "student")) { navigate(practiceReturn); return; }
         if (userRole === "teacher") navigate("/teacher");

@@ -1,6 +1,8 @@
 const en = {
   // ── Nav & Layout ──
   nav: {
+    studyAgenda: "Study agenda",
+    studyAgendaShort: "Today",
     languageLabs: "Language laboratory",
     virtualLabs: "Virtual laboratories",
     more: "More",
@@ -56,6 +58,16 @@ const en = {
     groupResources: "Resources",
     soon: "Soon",
     toggleTheme: "Toggle theme",
+  },
+  agenda: {
+    intro: "Your independent revision workspace. Choose a realistic study budget, open exact curriculum practice, and return to your verified learning records.",
+    tools: "Study tools",
+    tuition: "Tuition plans",
+    partners: "Education connections",
+    askCoach: "Prepare a coach question",
+    coachNotice: "A coach draft is available for supported subjects in your current verified curriculum. Opening it does not contact the AI provider.",
+    draftReady: "Your revision question is ready to edit. Nothing is sent until you choose Send.",
+    draftUnavailable: "This revision draft was not restored because its account or curriculum could not be verified.",
   },
   qa: {
     retainedReviewNotice: "Recently answered questions stay visible until you change a filter so you can read the worked solutions. They are not counted in your new or due totals.",
