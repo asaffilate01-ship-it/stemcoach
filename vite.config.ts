@@ -15,7 +15,9 @@ export default defineConfig(() => ({
   plugins: [
     react(),
     VitePWA({
-      registerType: "autoUpdate",
+      // Never force a refresh over an active assessment in another tab.
+      // A waiting service worker activates when all controlled clients close.
+      registerType: "prompt",
       includeAssets: ["favicon.ico", "pwa-icon-192.png", "pwa-icon-512.png"],
       workbox: {
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
@@ -54,7 +56,7 @@ export default defineConfig(() => ({
         theme_color: "#3b5bdb",
         background_color: "#f5f6f8",
         display: "standalone",
-        orientation: "portrait-primary",
+        orientation: "any",
         scope: "/",
         start_url: "/",
         categories: ["education", "productivity"],
