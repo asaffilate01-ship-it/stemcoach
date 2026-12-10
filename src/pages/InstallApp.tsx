@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import { useSyncExternalStore } from "react";
+import { pwaInstall } from "@/lib/pwaInstall";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { Footer } from "@/components/layout/Footer";
 import { PageTransition } from "@/components/layout/PageTransition";
@@ -7,53 +8,16 @@ import { Button } from "@/components/ui/button";
 import { motion } from "framer-motion";
 import { Download, Smartphone, Check, Share, Plus, ArrowUpFromLine } from "lucide-react";
 
-interface BeforeInstallPromptEvent extends Event {
-  prompt(): Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
-}
-
 export default function InstallApp() {
   useDocumentTitle("Install App");
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [isInstalled, setIsInstalled] = useState(false);
-  const [isIOS, setIsIOS] = useState(false);
-
-  useEffect(() => {
-    // Check if already installed
-    if (window.matchMedia("(display-mode: standalone)").matches) {
-      setIsInstalled(true);
-    }
-
-    // Detect iOS
-    const ua = navigator.userAgent;
-    setIsIOS(/iPad|iPhone|iPod/.test(ua) && !(window as any).MSStream);
-
-    // Listen for install prompt
-    const handler = (e: Event) => {
-      e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
-    };
-    window.addEventListener("beforeinstallprompt", handler);
-
-    // Listen for successful install
-    window.addEventListener("appinstalled", () => setIsInstalled(true));
-
-    return () => window.removeEventListener("beforeinstallprompt", handler);
-  }, []);
-
-  const handleInstall = async () => {
-    if (!deferredPrompt) return;
-    deferredPrompt.prompt();
-    const { outcome } = await deferredPrompt.userChoice;
-    if (outcome === "accepted") setIsInstalled(true);
-    setDeferredPrompt(null);
-  };
+  const {status,isIOS} = useSyncExternalStore(pwaInstall.subscribe,pwaInstall.getSnapshot,pwaInstall.getSnapshot);
+  const isInstalled = status === "installed";
+  const canPrompt = status === "available" || status === "requesting";
 
   const benefits = [
     "Open the installed app offline; protected questions, grading and AI coaching require internet",
     "Instant launch from your home screen",
     "Full-screen experience without browser bars",
-    "Push notifications for streaks and study reminders",
     "Faster loading with cached resources",
   ];
 
@@ -74,16 +38,16 @@ export default function InstallApp() {
                     Install <span className="stem-gradient-text">STEMCoach</span>
                   </h1>
                   <p className="mx-auto mb-8 max-w-md text-lg text-muted-foreground">
-                    Add STEMCoach to your home screen for instant access, access to loaded revision material, and an app-like experience.
+                    Install the web app from your browser for fast access and an app-like learning workspace. This is not an app-store download.
                   </p>
 
                   {isInstalled ? (
                     <div className="inline-flex items-center gap-2 rounded-xl bg-success/10 border border-success/20 px-6 py-3 text-sm font-semibold text-success">
                       <Check className="h-5 w-5" /> App is installed! Open from your home screen.
                     </div>
-                  ) : deferredPrompt ? (
-                    <Button size="lg" onClick={handleInstall} className="gap-2 rounded-xl px-8 shadow-lg shadow-primary/25">
-                      <Download className="h-5 w-5" /> Install STEMCoach
+                  ) : canPrompt ? (
+                    <Button size="lg" disabled={status === "requesting"} onClick={() => void pwaInstall.install()} className="gap-2 rounded-xl px-8 shadow-lg shadow-primary/25">
+                      <Download className="h-5 w-5" /> {status === "requesting" ? "Opening install prompt…" : "Install STEMCoach"}
                     </Button>
                   ) : isIOS ? (
                     <div className="mx-auto max-w-sm space-y-4">
@@ -126,6 +90,9 @@ export default function InstallApp() {
                       </div>
                     </div>
                   )}
+                  {status === "requested" && <p role="status" className="mt-4 text-sm text-muted-foreground">Installation requested. Follow your browser’s instructions; open STEMCoach from your home screen once it is installed.</p>}
+                  {status === "failed" && <p role="alert" className="mt-4 text-sm text-muted-foreground">The browser could not open its install prompt. You can use the manual instructions above.</p>}
+                  <p className="mt-5 text-xs text-muted-foreground">Finish and save your work before closing all STEMCoach tabs to receive a waiting app update.</p>
                 </motion.div>
 
                 {/* Benefits */}
