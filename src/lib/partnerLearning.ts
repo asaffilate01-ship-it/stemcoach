@@ -6,6 +6,7 @@ export const EDUCATION_SOURCES = [
   { id: "skillfinch", name: "Skillfinch", description: "Optional subject support alongside your vocational or professional programme." },
   { id: "unipathway", name: "UniPathway", description: "Optional revision and subject coaching alongside your academic tuition." },
   { id: "traindirekt", name: "TrainDirekt", description: "Supplementary learning for eligible training programmes." },
+  { id: "ilmvero", name: "Ilmvero / SchoolDash", description: "Subject practice and revision alongside your school programme." },
 ] as const;
 export type EducationSource = typeof EDUCATION_SOURCES[number]["id"];
 

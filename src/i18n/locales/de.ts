@@ -1,6 +1,7 @@
 const de = {
   // ── Nav & Layout ──
   nav: {
+    integrationCentre: "Integrationszentrum",
     allTools: "Alle Werkzeuge",
     allToolsDescription: "Lernwerkzeuge und verfügbare Arbeitsbereiche öffnen.",
     learnShort: "Lernen",
