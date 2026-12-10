@@ -2,7 +2,7 @@ import { type WorkspaceDestination } from "@/lib/workspaceNavigation";
 
 export type MobileDestination = WorkspaceDestination & { icon: "home" | "study" | "learn" | "coach" | "exam" | "progress" | "people" | "tuition" | "institution" | "settings" | "content" | "generate" | "support" };
 const item = (to: string, label: string, icon: MobileDestination["icon"]): MobileDestination => ({to, label, icon});
-const guest = [item("/home","nav.home","home"), item("/subjects","nav.subjects","learn"), item("/ai-tutor","nav.coachShort","coach"), item("/mock-exam","nav.exam","exam")];
+const guest = [item("/home","nav.home","home"), item("/subjects","nav.subjects","learn"), item("/ai-tutor","nav.aiTutor","coach"), item("/mock-exam","nav.mockExam","exam")];
 
 export function mobilePrimaryDestinations(roles: readonly string[], workspace: WorkspaceDestination | null): MobileDestination[] {
   const to = workspace?.to;

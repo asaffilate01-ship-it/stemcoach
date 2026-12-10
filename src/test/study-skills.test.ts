@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { visibleNavigationGroups } from "@/lib/navigationCatalog";
 import { studyCategories, studyChecklist, studySkills, studySources, validStudyCategory } from "@/data/studySkills";
 
 describe("student study skills guides", () => {
@@ -47,12 +48,12 @@ describe("student study skills guides", () => {
   it("ships a public route and visible learner navigation without relaxing auth", () => {
     const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
     const app = read("src/App.tsx");
-    const header = read("src/components/layout/AppHeader.tsx");
     const dashboard = read("src/pages/Dashboard.tsx");
     const clinic = read("src/pages/QAClinic.tsx");
     expect(app).toContain('path="/study-skills" element={<Pub><StudySkills /></Pub>}');
     expect(app).toContain('path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>}');
-    expect(header).toContain('to: "/study-skills"');
+    const publicLinks = visibleNavigationGroups({signedIn:false,rolesLoading:false,roles:[]}).flatMap(group=>group.items.map(item=>item.to));
+    expect(publicLinks).toContain("/study-skills");
     expect(dashboard).toContain('to: "/study-skills"');
     expect(clinic).toContain('to="/study-skills"');
     expect(read("src/pages/StudySkills.tsx")).not.toContain("localStorage.setItem");
