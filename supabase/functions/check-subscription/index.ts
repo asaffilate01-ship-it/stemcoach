@@ -33,7 +33,7 @@ serve(async (req) => {
     if (userError) throw new Error(`Auth error: ${userError.message}`);
     const user = userData.user;
     if (!user?.email) throw new Error("No authenticated user");
-    logStep("User authenticated", { email: user.email });
+    logStep("User authenticated");
 
     const stripe = new Stripe(stripeKey, { apiVersion: "2025-08-27.basil" });
     const customers = await stripe.customers.list({ email: user.email, limit: 1 });
@@ -54,16 +54,15 @@ serve(async (req) => {
       const sub = subscriptions.data[0];
       subscriptionEnd = new Date(sub.current_period_end * 1000).toISOString();
       productId = sub.items.data[0].price.product;
-      logStep("Active subscription found", { productId, subscriptionEnd });
+      logStep("Active subscription found");
     }
 
     return new Response(JSON.stringify({ subscribed: hasActiveSub, product_id: productId, subscription_end: subscriptionEnd }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
-  } catch (error) {
-    const msg = error instanceof Error ? error.message : String(error);
-    logStep("ERROR", { message: msg });
-    return new Response(JSON.stringify({ error: msg }), {
+  } catch {
+    logStep("Request failed");
+    return new Response(JSON.stringify({ error: "Unable to verify subscription" }), {
       status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
