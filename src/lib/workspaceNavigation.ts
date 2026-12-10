@@ -23,3 +23,13 @@ export function isWorkspacePath(path:string,to:string):boolean {
 export function currentWorkspaceDestination(roles: readonly string[], path: string): WorkspaceDestination | null {
   return workspaceDestinations(roles).find(item => isWorkspacePath(path,item.to)) ?? workspaceDestination(roles);
 }
+
+/** UI eligibility only; the destination also has an explicit role guard. */
+export function canUseStudyAgenda(roles: readonly string[]): boolean {
+  return roles.includes("student") || roles.includes("admin");
+}
+
+/** Canonical, non-authorising return destination; no arbitrary queries or redirects. */
+export function safeStudyAgendaReturn(value: unknown): string | null {
+  return value === "/study-agenda" ? value : null;
+}
