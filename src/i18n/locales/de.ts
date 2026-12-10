@@ -1,6 +1,8 @@
 const de = {
   // ── Nav & Layout ──
   nav: {
+    studyAgenda: "Lernübersicht",
+    studyAgendaShort: "Heute",
     languageLabs: "Sprachlabor",
     virtualLabs: "Virtuelle Labore",
     more: "Mehr",
@@ -56,6 +58,16 @@ const de = {
     groupResources: "Ressourcen",
     soon: "Bald",
     toggleTheme: "Design wechseln",
+  },
+  agenda: {
+    intro: "Dein eigener Wiederholungsbereich. Wähle eine passende Lernzeit, öffne Übungen zum richtigen Lehrplan und kehre zu deinen bestätigten Lerndaten zurück.",
+    tools: "Lernwerkzeuge",
+    tuition: "Nachhilfepläne",
+    partners: "Bildungspartner",
+    askCoach: "Coach-Frage vorbereiten",
+    coachNotice: "Für unterstützte Fächer im bestätigten aktuellen Lehrplan ist ein Entwurf verfügbar. Beim Öffnen wird kein KI-Anbieter kontaktiert.",
+    draftReady: "Deine Wiederholungsfrage ist zum Bearbeiten bereit. Erst beim Senden wird sie übertragen.",
+    draftUnavailable: "Der Entwurf konnte nicht wiederhergestellt werden, weil Konto oder Lehrplan nicht bestätigt wurden.",
   },
   qa: {
     retainedReviewNotice: "Gerade beantwortete Fragen bleiben bis zum Filterwechsel sichtbar, damit du die Lösungen lesen kannst. Sie zählen nicht als neue oder fällige Fragen.",
