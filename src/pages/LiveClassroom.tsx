@@ -89,7 +89,7 @@ export default function LiveClassroom() {
         ) : roleError || error ? (
           <div className="rounded-2xl border border-destructive/20 bg-destructive/5 px-5 py-10 text-center text-sm text-destructive">{t("classroom.loadFailed")}</div>
         ) : !roleAllowed ? (
-          <div role="alert" className="rounded-2xl border bg-card p-6 text-sm text-muted-foreground">{t("classroom.membershipRequired",{defaultValue:"A verified student, teacher or administrator role is required."})}</div>
+          <div role="alert" className="rounded-2xl border bg-card p-6 text-sm text-muted-foreground">{t("classroom.roleRequired")}</div>
         ) : classes.length === 0 ? (
           <div className="rounded-3xl border border-dashed py-16 text-center">
             <Users className="mx-auto mb-4 h-10 w-10 text-muted-foreground/35" />
