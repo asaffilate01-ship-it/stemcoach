@@ -75,7 +75,7 @@ export default function Auth() {
         if (signUpData?.user && signUpData.session) {
           await seedUserData(signUpData.user.id, displayName);
           if (safeInvitationReturn) { navigate(safeInvitationReturn); return; }
-          navigate("/onboarding");
+          navigate("/onboarding", {state:educationReturn?{educationReturn,accountId:signUpData.user.id}:undefined});
           return;
         }
 
@@ -110,7 +110,7 @@ export default function Auth() {
           .maybeSingle();
 
         if (!prefs?.onboarding_complete) {
-          navigate("/onboarding");
+          navigate("/onboarding", {state:educationReturn?{educationReturn,accountId:user.id}:undefined});
           return;
         }
 

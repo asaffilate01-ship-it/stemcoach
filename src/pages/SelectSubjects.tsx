@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState, useEffect, useRef } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { PageTransition } from "@/components/layout/PageTransition";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { BookOpen, Layers, ChevronRight, Loader2, Sparkles, CheckCircle2, Shield
 import { launchSubjects as subjects } from "@/lib/launchDiscovery";
 import { calculateQuestionAllocation } from "@/lib/subscriptionTiers";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
+import { checkoutRequest, verifiedAccountAccess, type VerifiedAccountAccess } from "@/lib/purchaseRecovery";
 
 const LEVELS = [
   { id: "year-9", label: "Year 9", description: "Foundation level" },
@@ -22,55 +23,59 @@ const LEVELS = [
   { id: "university", label: "University", description: "Undergraduate" },
 ];
 
-type Step = "verifying" | "subjects" | "levels" | "confirm" | "done";
+type Step = "verifying" | "unconfirmed" | "existing" | "subjects" | "levels" | "confirm" | "done";
 
 export default function SelectSubjects() {
   useDocumentTitle("Select Your Subjects");
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
+  const { search } = useLocation();
+  if (loading || !user) return <div className="min-h-screen bg-background"><AppHeader/><main role="status" className="mx-auto max-w-xl p-5">Checking your account…</main></div>;
+  return <SelectionWorkspace key={JSON.stringify([user.id,search])} accountId={user.id} search={search}/>;
+}
+
+function SelectionWorkspace({accountId,search}:{accountId:string;search:string}) {
   const navigate = useNavigate();
   const { toast } = useToast();
   const [step, setStep] = useState<Step>("verifying");
   const [selectedSubjects, setSelectedSubjects] = useState<string[]>([]);
   const [selectedLevels, setSelectedLevels] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
-  const [quota, setQuota] = useState<{ total_questions: number; used_questions: number } | null>(null);
+  const [quota, setQuota] = useState<VerifiedAccountAccess | null>(null);
+  const [verificationAttempt,setVerificationAttempt]=useState(0);
+  const [verificationNotice,setVerificationNotice]=useState("");
+  const [newGrant,setNewGrant]=useState(false);
+  const sendLock=useRef(false);
+  const mounted=useRef(false);
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
 
-  // Step 1: Verify purchase on mount
+  // Verification is read/reconciliation only; it never starts a new checkout.
+  // An uncertain response remains here, with the original session and account.
   useEffect(() => {
-    if (!user) return;
-
-    const verify = async () => {
-      try {
-        const sessionId = new URLSearchParams(window.location.search).get("session_id");
-        const { data, error } = await supabase.functions.invoke("verify-purchase", {
-          body: sessionId ? { sessionId } : {},
-        });
-        if (error) throw error;
-
-        if (data?.quota?.total_questions > 0) {
-          setQuota(data.quota);
-
-          // For top-ups: if subjects already selected, allow re-selection
-          // For first purchase: go to subject selection
-          // If already selected AND not a new purchase, go to dashboard
-          if (data.quota.subjects?.length > 0 && !data?.granted) {
-            navigate("/dashboard", { replace: true });
-            return;
-          }
-
-          setStep("subjects");
-        } else {
-          toast({ title: "No purchase found", description: "Please complete a purchase first.", variant: "destructive" });
-          navigate("/pricing", { replace: true });
-        }
-      } catch {
-        toast({ title: "Verification failed", description: "Please try again.", variant: "destructive" });
-        navigate("/pricing", { replace: true });
+    let active=true;
+    const request=checkoutRequest(search);
+    if(request.kind==="invalid"){
+      setVerificationNotice("The checkout return link is invalid. Contact support or open your existing account access.");
+      setStep("unconfirmed");
+      return;
+    }
+    void (async()=>{
+      try{
+        const {data,error}=await supabase.functions.invoke("verify-purchase",{body:request.kind==="session"?{sessionId:request.sessionId}:{}});
+        if(!active)return;
+        if(error)throw error;
+        const verified=verifiedAccountAccess(data,accountId);
+        if(!verified)throw new Error("Account access not confirmed");
+        setQuota(verified.quota);setNewGrant(verified.newGrant);
+        setStep(verified.quota.subjects.length>0&&!verified.newGrant?"existing":"subjects");
+      }catch{
+        if(active){setQuota(null);setVerificationNotice("We could not verify your question access. If you have just paid, do not purchase another pack until your payment has been reconciled.");setStep("unconfirmed");}
       }
-    };
-
-    verify();
-  }, [user, navigate, toast]);
+    })();
+    return()=>{active=false;};
+  },[accountId,search,verificationAttempt]);
+  const retryVerification=()=>{
+    setQuota(null);setVerificationNotice("");setNewGrant(false);setStep("verifying");setVerificationAttempt(n=>n+1);
+  };
 
   const toggleSubject = (id: string) => {
     setSelectedSubjects((prev) =>
@@ -91,16 +96,18 @@ export default function SelectSubjects() {
   };
 
   const confirmSelection = async () => {
-    if (!user || selectedSubjects.length === 0 || selectedLevels.length === 0) return;
+    if (!quota || sendLock.current || selectedSubjects.length === 0 || selectedLevels.length === 0) return;
+    sendLock.current=true;
     setSaving(true);
 
     try {
       const { data, error } = await supabase.rpc("confirm_subject_selection", {
-        _user_id: user.id,
+        _user_id: accountId,
         _subjects: selectedSubjects,
         _levels: selectedLevels,
       });
 
+      if (!mounted.current) return;
       if (error) throw error;
 
       const result = data as any;
@@ -108,9 +115,9 @@ export default function SelectSubjects() {
 
       setStep("done");
     } catch (err: any) {
-      toast({ title: "Error saving selection", description: err.message, variant: "destructive" });
+      if(mounted.current)toast({ title: "Error saving selection", description: err.message, variant: "destructive" });
     } finally {
-      setSaving(false);
+      sendLock.current=false;if(mounted.current)setSaving(false);
     }
   };
 
@@ -118,29 +125,49 @@ export default function SelectSubjects() {
     <div className="min-h-screen bg-background">
       <AppHeader />
       <PageTransition>
-        <main className="container mx-auto flex max-w-lg flex-col items-center px-4 py-16">
+        <main id="main-content" className="container mx-auto flex max-w-2xl flex-col items-center px-4 py-8 sm:py-12">
           {step === "verifying" && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col items-center gap-4 text-center">
               <Loader2 className="h-10 w-10 animate-spin text-primary" />
-              <h2 className="text-xl font-bold">Verifying your purchase...</h2>
-              <p className="text-sm text-muted-foreground">This will only take a moment.</p>
+              <h2 role="status" className="text-xl font-bold">Checking your account access…</h2>
+              <p className="text-sm text-muted-foreground">Checking the existing checkout and question balance. No new payment is being started.</p>
             </motion.div>
           )}
 
-          {step === "subjects" && (
+          {step === "unconfirmed" && (
+            <section className="w-full rounded-2xl border bg-card p-5 sm:p-7">
+              <p className="stem-label">Payment recovery</p><h1 role="alert" className="mt-2 text-xl font-semibold">Access not yet verified</h1>
+              <p className="mt-3 text-sm leading-6 text-muted-foreground">{verificationNotice}</p>
+              <div className="mt-5 flex flex-wrap gap-2">
+                {checkoutRequest(search).kind!=="invalid"&&<Button className="min-h-11" onClick={retryVerification}>Retry verification</Button>}
+                <Button variant="outline" asChild className="min-h-11"><Link to="/dashboard">Open my dashboard</Link></Button>
+                <Button variant="outline" asChild className="min-h-11"><Link to="/support">Contact support</Link></Button>
+              </div>
+              <p className="mt-4 text-xs text-muted-foreground">This screen cannot establish the status of an individual payment without a verified receipt. Never share card details or checkout tokens in a support message.</p>
+            </section>
+          )}
+          {step === "existing" && quota && (
+            <section className="w-full rounded-2xl border bg-card p-5 sm:p-7">
+              <p className="stem-label">Existing learning access</p><h1 className="mt-2 text-xl font-semibold">Your question pack is available</h1>
+              <p className="mt-3 text-sm leading-6 text-muted-foreground">Your account has {Math.max(0,quota.total_questions-quota.used_questions).toLocaleString()} recorded questions remaining. No additional grant was confirmed by this check. This does not prove whether a particular payment completed.</p>
+              <div className="mt-5 flex flex-wrap gap-2"><Button className="min-h-11" onClick={()=>navigate("/dashboard")}>Continue learning</Button><Button variant="outline" className="min-h-11" onClick={retryVerification}>Check again</Button><Button variant="outline" asChild className="min-h-11"><Link to="/support">Payment support</Link></Button></div>
+            </section>
+          )}
+          {step === "subjects" && quota && (
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="w-full">
               <div className="mb-6 flex items-center gap-3">
                 <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
                   <CheckCircle2 className="h-6 w-6 text-primary" />
                 </div>
                 <div>
-                  <h2 className="text-2xl font-bold">Payment confirmed!</h2>
+                  <h2 className="text-2xl font-bold">{newGrant?"Question access updated":"Question pack available"}</h2>
                   <p className="text-sm text-muted-foreground">
-                    {quota?.total_questions.toLocaleString()} questions unlocked. Choose your subjects.
+                    {quota.total_questions.toLocaleString()} questions recorded on your account. Choose your subjects.
                   </p>
                 </div>
               </div>
 
+              <p className="mb-4 text-xs leading-5 text-muted-foreground">Your account balance was returned by the verifier; it is not a receipt for an individual payment.</p>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {subjects.map((s) => (
                   <button
@@ -258,7 +285,7 @@ export default function SelectSubjects() {
               </div>
 
               <div className="mt-6 flex gap-2">
-                <Button variant="outline" onClick={() => setStep("levels")} className="rounded-xl">
+                <Button variant="outline" disabled={saving} onClick={() => setStep("levels")} className="rounded-xl">
                   Back
                 </Button>
                 <Button onClick={confirmSelection} disabled={saving} className="flex-1 gap-2 rounded-xl">
