@@ -4,7 +4,8 @@ import {visibleNavigationGroups} from "@/lib/navigationCatalog";
 const guest={signedIn:false,rolesLoading:false,roles:["admin"]};
 const reviewer={signedIn:true,rolesLoading:false,roles:["reviewer"]};
 const student={signedIn:true,rolesLoading:false,roles:["student"]};
-const translate=(key:string)=>({"nav.subjects":"Fächer","nav.groupStudy":"Lernen","nav.content":"Inhalte"}[key]??key);
+const dictionary:Record<string,string>={"nav.subjects":"Fächer","nav.groupStudy":"Lernen","nav.content":"Inhalte"};
+const translate=(key:string)=>dictionary[key]??key;
 const search=(q:string,context:typeof guest)=>searchNavigationGroups(visibleNavigationGroups(context),q,context,translate).flatMap(g=>g.items.map(i=>i.to));
 describe("role-aware workspace search",()=>{
  it("matches localized labels, aliases, multiword searches and route labels",()=>{
