@@ -25,18 +25,20 @@ export default function LiveClassroom() {
   const { t } = useTranslation();
   useDocumentTitle(t("classroom.documentTitle"));
   const navigate = useNavigate();
-  const { user } = useAuth();
-  const { isTeacher, loading: roleLoading } = useUserRole();
+  const { user, loading: authLoading } = useAuth();
+  const { isTeacher, isStudent, isAdmin, loading: roleLoading, error: roleError } = useUserRole();
+  const roleAllowed = !roleLoading && !roleError && (isTeacher || isStudent || isAdmin);
   const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
 
   const { data: classes = [], isLoading, error } = useQuery({
     queryKey: ["classroom-hub-classes", user?.id],
-    enabled: Boolean(user),
+    enabled: Boolean(user) && roleAllowed,
+    refetchInterval: 30000,
     queryFn: async () => {
       const { data, error: queryError } = await supabase
         .from("classes")
         .select("id, name, subject, curriculum, teacher_id")
-        .order("created_at", { ascending: false });
+        .order("created_at", { ascending: false }).limit(100);
       if (queryError) throw queryError;
       return (data || []) as ClassroomSummary[];
     },
@@ -52,6 +54,7 @@ export default function LiveClassroom() {
     }
   }, [classes, selectedClassId]);
 
+  if (authLoading) return <div className="min-h-screen bg-background"><AppHeader/><main role="status" className="mx-auto max-w-5xl p-5">{t("common.loading")}</main></div>;
   if (!user) {
     return (
       <div className="min-h-screen bg-background">
@@ -81,10 +84,12 @@ export default function LiveClassroom() {
           </div>
         </motion.section>
 
-        {isLoading || roleLoading ? (
+        {roleLoading || (roleAllowed && isLoading) ? (
           <div className="flex items-center justify-center gap-3 py-24 text-sm text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" />{t("common.loading")}</div>
-        ) : error ? (
+        ) : roleError || error ? (
           <div className="rounded-2xl border border-destructive/20 bg-destructive/5 px-5 py-10 text-center text-sm text-destructive">{t("classroom.loadFailed")}</div>
+        ) : !roleAllowed ? (
+          <div role="alert" className="rounded-2xl border bg-card p-6 text-sm text-muted-foreground">{t("classroom.roleRequired")}</div>
         ) : classes.length === 0 ? (
           <div className="rounded-3xl border border-dashed py-16 text-center">
             <Users className="mx-auto mb-4 h-10 w-10 text-muted-foreground/35" />
@@ -95,13 +100,13 @@ export default function LiveClassroom() {
         ) : (
           <div className="grid min-h-[620px] overflow-hidden rounded-3xl border bg-card shadow-sm lg:grid-cols-[300px_1fr]">
             <aside className="border-b bg-muted/20 p-4 lg:border-b-0 lg:border-r">
-              <div className="mb-3 flex items-center justify-between px-1"><h2 className="text-sm font-bold">{t("classroom.yourClasses")}</h2><span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">{classes.length}</span></div>
+              <div className="mb-3 flex items-center justify-between px-1"><h2 className="text-sm font-bold">{t("classroom.yourClasses")}</h2><span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">{classes.length}{classes.length===100?"+":""}</span></div>
               <div className="space-y-2">
                 {classes.map((classroom) => {
                   const selected = classroom.id === selectedClassId;
                   const mascot = getMascot(classroom.subject);
                   return (
-                    <button key={classroom.id} onClick={() => setSelectedClassId(classroom.id)} className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition-colors ${selected ? "border-primary/25 bg-primary/8" : "border-transparent hover:bg-muted"}`}>
+                    <button key={classroom.id} onClick={() => setSelectedClassId(classroom.id)} aria-pressed={selected} className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition-colors ${selected ? "border-primary/25 bg-primary/8" : "border-transparent hover:bg-muted"}`}>
                       <img src={mascot.image} alt="" className="h-10 w-10 rounded-xl bg-background object-cover" />
                       <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{classroom.name}</span><span className="block truncate text-[10px] text-muted-foreground">{t(`subjects.names.${classroom.subject}`, { defaultValue: classroom.subject })} · {classroom.curriculum}</span></span>
                       <ChevronRight className={`h-4 w-4 shrink-0 ${selected ? "text-primary" : "text-muted-foreground"}`} />
@@ -112,7 +117,7 @@ export default function LiveClassroom() {
               <Button variant="outline" className="mt-4 w-full gap-2" onClick={() => navigate(isTeacher ? "/teacher" : "/my-classes")}><BookOpen className="h-4 w-4" />{t("classroom.classesAndAssignments")}</Button>
             </aside>
             <section className="min-h-[520px]">
-              {selectedClassId && <ClassroomChat roomId={selectedClassId} />}
+              {selectedClassId && classes.some(item=>item.id===selectedClassId) && <ClassroomChat key={JSON.stringify([user.id,selectedClassId])} roomId={selectedClassId} />}
             </section>
           </div>
         )}
