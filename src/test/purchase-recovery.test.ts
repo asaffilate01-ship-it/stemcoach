@@ -1,5 +1,5 @@
 import {describe,it,expect} from "vitest";
-import {checkoutRequest,verifiedAccountAccess} from "@/lib/purchaseRecovery";
+import {checkoutRequest,verifiedAccountAccess,savedSubjectSelection} from "@/lib/purchaseRecovery";
 const quota={user_id:"a",total_questions:5000,used_questions:20,subjects:["mathematics"],levels:["gcse"]};
 describe("payment recovery boundary",()=>{
  it("preserves only an exact single checkout session and rejects ambiguous or malformed IDs",()=>{
@@ -13,5 +13,13 @@ describe("payment recovery boundary",()=>{
  });
  it("does not substitute a false confirmation for unavailable or cross-account evidence",()=>{
    for(const value of [null,{}, {granted:false},{granted:false,quota:{...quota,user_id:"b"}},{granted:false,quota:{...quota,used_questions:5001}},{granted:true,new_questions:0,quota},{granted:false,quota:{total_questions:0,used_questions:0}},{granted:false,quota:{...quota,subjects:null}}])expect(verifiedAccountAccess(value,"a")).toBeNull();
+ });
+});
+
+describe("saved selection confirmation",()=>{
+ it("requires exact account, existing positive quota and exact selected sets",()=>{
+   const selected={...quota,subjects:["mathematics","physics"],levels:["gcse","a-level"]};
+   expect(savedSubjectSelection(selected,"a",["physics","mathematics"],["a-level","gcse"])).toBe(true);
+   for(const invalid of [null,{...selected,user_id:"b"},{...selected,total_questions:0},{...selected,subjects:["mathematics"]},{...selected,subjects:["physics","physics"]}])expect(savedSubjectSelection(invalid,"a",["physics","mathematics"],["a-level","gcse"])).toBe(false);
  });
 });

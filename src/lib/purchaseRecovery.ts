@@ -22,3 +22,12 @@ export function verifiedAccountAccess(raw:unknown,accountId:string):{quota:Verif
   // receipt for this exact checkout. Do not call this payment confirmation.
   return {quota:{total_questions:q.total_questions,used_questions:q.used_questions,subjects:[...q.subjects],levels:[...q.levels]},newGrant:response.granted};
 }
+
+/** Success requires the actual account's saved selections, not a missing or
+ * ambiguous RPC reply. Ordering is irrelevant; duplicates are not accepted. */
+export function savedSubjectSelection(raw:unknown,accountId:string,subjects:readonly string[],levels:readonly string[]):boolean{
+  const row=record(raw);
+  if(!row||row.user_id!==accountId||!count(row.total_questions)||row.total_questions===0||!list(row.subjects)||!list(row.levels))return false;
+  const equal=(a:readonly string[],b:readonly string[])=>a.length>0&&a.length===b.length&&new Set(a).size===a.length&&new Set(b).size===b.length&&a.every(value=>b.includes(value));
+  return equal(row.subjects,subjects)&&equal(row.levels,levels);
+}

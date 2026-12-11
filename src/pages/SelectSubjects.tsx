@@ -5,13 +5,12 @@ import { PageTransition } from "@/components/layout/PageTransition";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
-import { useToast } from "@/hooks/use-toast";
 import { motion } from "framer-motion";
 import { BookOpen, Layers, ChevronRight, Loader2, Sparkles, CheckCircle2, ShieldCheck } from "lucide-react";
 import { launchSubjects as subjects } from "@/lib/launchDiscovery";
 import { calculateQuestionAllocation } from "@/lib/subscriptionTiers";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
-import { checkoutRequest, verifiedAccountAccess, type VerifiedAccountAccess } from "@/lib/purchaseRecovery";
+import { checkoutRequest, verifiedAccountAccess, savedSubjectSelection, type VerifiedAccountAccess } from "@/lib/purchaseRecovery";
 
 const LEVELS = [
   { id: "year-9", label: "Year 9", description: "Foundation level" },
@@ -35,7 +34,6 @@ export default function SelectSubjects() {
 
 function SelectionWorkspace({accountId,search}:{accountId:string;search:string}) {
   const navigate = useNavigate();
-  const { toast } = useToast();
   const [step, setStep] = useState<Step>("verifying");
   const [selectedSubjects, setSelectedSubjects] = useState<string[]>([]);
   const [selectedLevels, setSelectedLevels] = useState<string[]>([]);
@@ -44,6 +42,7 @@ function SelectionWorkspace({accountId,search}:{accountId:string;search:string})
   const [verificationAttempt,setVerificationAttempt]=useState(0);
   const [verificationNotice,setVerificationNotice]=useState("");
   const [newGrant,setNewGrant]=useState(false);
+  const [selectionUncertain,setSelectionUncertain]=useState(false);
   const sendLock=useRef(false);
   const mounted=useRef(false);
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
@@ -95,28 +94,28 @@ function SelectionWorkspace({accountId,search}:{accountId:string;search:string})
     return `${alloc.perSubject.toLocaleString()} questions per subject, ${alloc.perLevel.toLocaleString()} per level`;
   };
 
+  const checkSelection=async()=>{
+    const {data,error}=await supabase.from("user_quotas").select("user_id,total_questions,subjects,levels").eq("user_id",accountId).maybeSingle();
+    if(error||!savedSubjectSelection(data,accountId,selectedSubjects,selectedLevels))throw new Error("Saved selection not confirmed");
+  };
   const confirmSelection = async () => {
     if (!quota || sendLock.current || selectedSubjects.length === 0 || selectedLevels.length === 0) return;
     sendLock.current=true;
     setSaving(true);
-
     try {
-      const { data, error } = await supabase.rpc("confirm_subject_selection", {
-        _user_id: accountId,
-        _subjects: selectedSubjects,
-        _levels: selectedLevels,
-      });
-
-      if (!mounted.current) return;
-      if (error) throw error;
-
-      const result = data as any;
-      if (result?.error) throw new Error(result.error);
-
-      setStep("done");
-    } catch (err: any) {
-      if(mounted.current)toast({ title: "Error saving selection", description: err.message, variant: "destructive" });
-    } finally {
+      if(!selectionUncertain){
+        // A failed or missing reply does not prove that the write failed.
+        // Always reconcile with the saved selection before presenting success.
+        try{await supabase.rpc("confirm_subject_selection",{
+          _user_id:accountId,_subjects:selectedSubjects,_levels:selectedLevels,
+        });}catch{/* Read-back below is still required. */}
+      }
+      if(!mounted.current)return;
+      await checkSelection();
+      if(mounted.current){setSelectionUncertain(false);setStep("done");}
+    }catch{
+      if(mounted.current)setSelectionUncertain(true);
+    }finally{
       sendLock.current=false;if(mounted.current)setSaving(false);
     }
   };
@@ -285,14 +284,15 @@ function SelectionWorkspace({accountId,search}:{accountId:string;search:string})
               </div>
 
               <div className="mt-6 flex gap-2">
-                <Button variant="outline" disabled={saving} onClick={() => setStep("levels")} className="rounded-xl">
+                <Button variant="outline" disabled={saving||selectionUncertain} onClick={() => setStep("levels")} className="rounded-xl">
                   Back
                 </Button>
                 <Button onClick={confirmSelection} disabled={saving} className="flex-1 gap-2 rounded-xl">
                   {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-                  Confirm & Start Learning
+                  {selectionUncertain?"Check saved selection":"Confirm & Start Learning"}
                 </Button>
               </div>
+              {selectionUncertain&&<div role="alert" className="mt-4 rounded-xl border bg-card p-4 text-sm"><p className="font-semibold">Your saved selection has not been confirmed.</p><p className="mt-2 text-muted-foreground">The check button reads your existing selection without submitting it again. Contact support if the result remains unclear.</p><Button asChild variant="outline" className="mt-3 min-h-11"><Link to="/support">Contact support</Link></Button></div>}
             </motion.div>
           )}
 
