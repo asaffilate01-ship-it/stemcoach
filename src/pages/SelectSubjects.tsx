@@ -135,8 +135,8 @@ function SelectionWorkspace({accountId,search}:{accountId:string;search:string})
 
           {step === "unconfirmed" && (
             <section className="w-full rounded-2xl border bg-card p-5 sm:p-7">
-              <p className="stem-label">Payment recovery</p><h1 role="alert" className="mt-2 text-xl font-semibold">Access not yet verified</h1>
-              <p className="mt-3 text-sm leading-6 text-muted-foreground">{verificationNotice}</p>
+              <p className="stem-label">Payment recovery</p><h1 className="mt-2 text-xl font-semibold">Access not yet verified</h1>
+              <p role="alert" className="mt-3 text-sm leading-6 text-muted-foreground">{verificationNotice}</p>
               <div className="mt-5 flex flex-wrap gap-2">
                 {checkoutRequest(search).kind!=="invalid"&&<Button className="min-h-11" onClick={retryVerification}>Retry verification</Button>}
                 <Button variant="outline" asChild className="min-h-11"><Link to="/dashboard">Open my dashboard</Link></Button>
