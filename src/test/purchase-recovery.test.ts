@@ -1,5 +1,5 @@
 import {describe,it,expect} from "vitest";
-import {checkoutRequest,verifiedAccountAccess,savedSubjectSelection} from "@/lib/purchaseRecovery";
+import {checkoutRequest,verifiedAccountAccess,savedSubjectSelection,safeCheckoutReturn} from "@/lib/purchaseRecovery";
 const quota={user_id:"a",total_questions:5000,used_questions:20,subjects:["mathematics"],levels:["gcse"]};
 describe("payment recovery boundary",()=>{
  it("preserves only an exact single checkout session and rejects ambiguous or malformed IDs",()=>{
@@ -21,5 +21,15 @@ describe("saved selection confirmation",()=>{
    const selected={...quota,subjects:["mathematics","physics"],levels:["gcse","a-level"]};
    expect(savedSubjectSelection(selected,"a",["physics","mathematics"],["a-level","gcse"])).toBe(true);
    for(const invalid of [null,{...selected,user_id:"b"},{...selected,total_questions:0},{...selected,subjects:["mathematics"]},{...selected,subjects:["physics","physics"]}])expect(savedSubjectSelection(invalid,"a",["physics","mathematics"],["a-level","gcse"])).toBe(false);
+ });
+});
+
+describe("checkout reauthentication return",()=>{
+ it("allows only the canonical original same-app verification return",()=>{
+   const canonical="/select-subjects?checkout=success&session_id=cs_test_123";
+   expect(safeCheckoutReturn(canonical)).toBe(canonical);
+   expect(safeCheckoutReturn("/select-subjects")).toBe("/select-subjects");
+   expect(safeCheckoutReturn("/select-subjects?checkout=success")).toBe("/select-subjects?checkout=success");
+   for(const invalid of [null,"https://evil.example"+canonical,"//evil.example"+canonical,canonical+"&session_id=cs_other",canonical+"&next=https://evil.example",canonical+"#x",canonical+"\n","/select-subjects?checkout=cancelled","/select-subjects?checkout=success&session_id=cs_"+ "x".repeat(256),"/select-subjects/../admin/generate"])expect(safeCheckoutReturn(invalid)).toBeNull();
  });
 });

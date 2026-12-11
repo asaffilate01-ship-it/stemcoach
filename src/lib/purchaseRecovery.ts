@@ -31,3 +31,13 @@ export function savedSubjectSelection(raw:unknown,accountId:string,subjects:read
   const equal=(a:readonly string[],b:readonly string[])=>a.length>0&&a.length===b.length&&new Set(a).size===a.length&&new Set(b).size===b.length&&a.every(value=>b.includes(value));
   return equal(row.subjects,subjects)&&equal(row.levels,levels);
 }
+
+/** Restore only the existing same-app checkout return through in-app sign-in.
+ * This is a navigation hint, never payment or account authorisation. */
+export function safeCheckoutReturn(value:unknown):string|null{
+  if(value==="/select-subjects"||value==="/select-subjects?checkout=success")return value;
+  if(typeof value!=="string"||value.length>350)return null;
+  const match=/^\/select-subjects\?checkout=success&session_id=(cs_[A-Za-z0-9_]+)$/.exec(value);
+  if(!match||match[0]!==value||match[1].length>256)return null;
+  return value;
+}

@@ -292,6 +292,8 @@ const de = {
   },
   // ── Auth ──
   auth: {
+    checkoutRecoveryTitle: "Kaufüberprüfung fortsetzen",
+    checkoutRecoveryDescription: "Melde dich mit dem Konto an, mit dem du bezahlt hast. Die Rückkehr zur Überprüfung löst keinen weiteren Kauf aus.",
     teacherInviteNotice: "Der Lehrkraft-Zugang wird erst nach Annahme einer Einladung durch die Einrichtung freigeschaltet.",
     signIn: "Anmelden",
     signUp: "Registrieren",

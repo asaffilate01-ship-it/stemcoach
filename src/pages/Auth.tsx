@@ -1,5 +1,6 @@
 import { safePracticeReturn } from "@/lib/launchPractice";
 import { safeEducationReturn } from "@/lib/partnerLearning";
+import { safeCheckoutReturn } from "@/lib/purchaseRecovery";
 import { safeStudyAgendaReturn, canUseStudyAgenda } from "@/lib/workspaceNavigation";
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -40,6 +41,8 @@ export default function Auth() {
   const practiceReturn = safePracticeReturn(requestedReturn);
   const educationReturn = safeEducationReturn(requestedReturn);
   const agendaReturn = safeStudyAgendaReturn(requestedReturn);
+  const checkoutReturn = safeCheckoutReturn(requestedReturn);
+  const signUpMode = isSignUp && !checkoutReturn;
 
   const authErrorMessage = (error: { code?: string }) => {
     if (error.code === "invalid_credentials") return t("auth.errors.invalidCredentials");
@@ -61,7 +64,7 @@ export default function Auth() {
     setLoading(true);
 
     try {
-      if (isSignUp) {
+      if (signUpMode) {
         const { data: signUpData, error } = await supabase.auth.signUp({
           email,
           password,
@@ -89,6 +92,9 @@ export default function Auth() {
 
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) throw new Error(t("auth.loginFailed"));
+        // The original purchase account must authenticate before its session is reconciled.
+        // The verifier still independently checks payment ownership and account quota.
+        if (checkoutReturn) { navigate(checkoutReturn, { replace: true }); return; }
 
         const { data: existingProfile } = await supabase
           .from("profiles")
@@ -197,17 +203,18 @@ export default function Auth() {
 
           <div className="mb-6 text-center lg:text-left">
             <h1 className="text-2xl font-bold tracking-tight lg:text-3xl">
-              {isSignUp ? t("auth.createAccount") : t("auth.welcomeBack")}
+              {signUpMode ? t("auth.createAccount") : t("auth.welcomeBack")}
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              {isSignUp ? t("auth.startJourney") : t("auth.signInContinue")}
+              {signUpMode ? t("auth.startJourney") : t("auth.signInContinue")}
             </p>
           </div>
 
+          {checkoutReturn&&<div role="status" className="mb-4 rounded-xl border border-primary/20 bg-primary/5 p-4 text-sm leading-6"><p className="font-semibold">{t("auth.checkoutRecoveryTitle")}</p><p className="mt-1 text-muted-foreground">{t("auth.checkoutRecoveryDescription")}</p></div>}
           <div className="stem-card rounded-2xl p-6 md:p-8">
             <form onSubmit={handleSubmit} className="space-y-4">
               <AnimatePresence mode="wait">
-                {isSignUp && (
+                {signUpMode && (
                   <motion.div
                     key="signup-fields"
                     initial={{ opacity: 0, height: 0 }}
@@ -261,7 +268,7 @@ export default function Auth() {
               <div>
                 <div className="flex items-center justify-between">
                   <Label htmlFor="password" className="text-sm font-medium">{t("auth.password")}</Label>
-                  {!isSignUp && (
+                  {!signUpMode && (
                     <button
                       type="button"
                       onClick={async () => {
@@ -285,7 +292,7 @@ export default function Auth() {
               </div>
 
               <Button type="submit" size="lg" className="w-full gap-2 rounded-xl text-base shadow-lg shadow-primary/20" disabled={loading}>
-                {loading ? t("auth.pleaseWait") : isSignUp ? (
+                {loading ? t("auth.pleaseWait") : signUpMode ? (
                   <>{t("auth.createAccountBtn")} <ArrowRight className="h-4 w-4" /></>
                 ) : (
                   <>{t("auth.signIn")} <ArrowRight className="h-4 w-4" /></>
@@ -293,12 +300,12 @@ export default function Auth() {
               </Button>
             </form>
 
-            <div className="mt-5 text-center text-sm text-muted-foreground">
-              {isSignUp ? t("auth.hasAccount") : t("auth.noAccount")}{" "}
-              <button onClick={() => setIsSignUp(!isSignUp)} className="font-semibold text-primary hover:underline">
-                {isSignUp ? t("auth.signIn") : t("auth.signUp")}
+            {!checkoutReturn&&<div className="mt-5 text-center text-sm text-muted-foreground">
+              {signUpMode ? t("auth.hasAccount") : t("auth.noAccount")}{" "}
+              <button onClick={() => setIsSignUp(!signUpMode)} className="font-semibold text-primary hover:underline">
+                {signUpMode ? t("auth.signIn") : t("auth.signUp")}
               </button>
-            </div>
+            </div>}
           </div>
 
           <p className="mt-6 text-center text-xs text-muted-foreground">
