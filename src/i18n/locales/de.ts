@@ -1,6 +1,11 @@
 const de = {
   // ── Nav & Layout ──
   nav: {
+    findTools: "Werkzeug finden",
+    toolSearchPlaceholder: "Lernwerkzeuge und Arbeitsbereiche suchen",
+    clearToolSearch: "Suche löschen",
+    toolSearchCount: "{{count}} passende Werkzeuge",
+    noMatchingTools: "Keine passenden Werkzeuge. Suche erneut.",
     integrationCentre: "Integrationszentrum",
     allTools: "Alle Werkzeuge",
     allToolsDescription: "Lernwerkzeuge und verfügbare Arbeitsbereiche öffnen.",
