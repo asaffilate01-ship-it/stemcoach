@@ -8,6 +8,7 @@ STEMCoach supports independent accounts and education-partner accounts. The publ
 | Skillfinch | /education-partners?source=skillfinch |
 | UniPathway | /education-partners?source=unipathway |
 | TrainDirekt | /education-partners?source=traindirekt |
+| Ilmvero / SchoolDash | /education-partners?source=ilmvero |
 
 Use the operator-confirmed STEMCoach HTTPS origin. Do not append email addresses, student IDs, credentials, course IDs, payment details or access tokens. The partner's existing institution-approved activation process remains the source of its local request status. STEMCoach independently verifies access. The public entry restores after sign-in for an existing onboarded student; first-time users complete normal onboarding and can return through Student access.
 
@@ -29,3 +30,7 @@ Use the operator-confirmed STEMCoach HTTPS origin. Do not append email addresses
 6. Consider LTI 1.3 / OIDC resource launches and names/roles integration when the partner supports it; use an audited library, not a custom trust protocol. AI/MCP tools must use account-scoped read-only learning context by default, and cannot activate billing, publish content or change official grades.
 
 Acceptance: test both standalone and partner routes, existing and new accounts, unverified/expired/malformed mappings, unsupported catalogues, unauthorised tenant access, mobile/tablet/desktop layouts and keyboard navigation. Verify actual deployment and partner-link configuration separately.
+
+## Staged progress exchange contract (12 December 2026)
+
+See [partner progress contract](staging/partner-progress-contract.mjs) and run `npm run test:partner-contract`. This is an executable staging-only validation and receipt-correlation fixture, not an active API. Pairwise opaque binding and learner link IDs are still pseudonymous personal data. Authenticate both services, verify consent, identity and current enrolment on both sides, and enforce real transactionally unique event IDs with immutable digest and durable receipt, retry policy, revocation, destination permissions and retention before activation. The fixture uses a 24-hour event-age limit; confirm production retry policy. Never accept the trusted context from a browser or request body. A matching digest does not authenticate a recipient or establish delivery. No network, database or payment activation is included.
