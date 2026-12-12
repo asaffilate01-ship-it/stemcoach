@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useRef,useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight,Building2,CheckCircle2,Code2,Copy,Download,Link2,ShieldCheck } from "lucide-react";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { Button } from "@/components/ui/button";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
-import { EDUCATION_SOURCES,type EducationSource } from "@/lib/partnerLearning";
+import { EDUCATION_SOURCES,educationEntryPath,type EducationSource } from "@/lib/partnerLearning";
 import { buildDiscoveryManifest,DISCOVERY_ORIGINS } from "@/lib/integrationDiscovery";
 
 const steps=[
@@ -17,11 +17,15 @@ export default function IntegrationDiscovery(){
   useDocumentTitle("Education integration centre");
   const [source,setSource]=useState<EducationSource>("standalone");
   const [origin,setOrigin]=useState("");
-  const [copyStatus,setCopyStatus]=useState<"idle"|"done"|"failed">("idle");
+  const [copyStatus,setCopyStatus]=useState<"idle"|"pending"|"done"|"failed">("idle");
+  const copyGeneration=useRef(0);
+  const resetCopy=()=>{copyGeneration.current++;setCopyStatus("idle");};
   const manifest=buildDiscoveryManifest(origin,source);
   const copy=async()=>{
     if(!manifest)return;
-    try{await navigator.clipboard.writeText(manifest.launchUrl);setCopyStatus("done");}catch{setCopyStatus("failed");}
+    const generation=++copyGeneration.current;
+    setCopyStatus("pending");
+    try{await navigator.clipboard.writeText(manifest.launchUrl);if(generation===copyGeneration.current)setCopyStatus("done");}catch{if(generation===copyGeneration.current)setCopyStatus("failed");}
   };
   const download=()=>{
     if(!manifest)return;
@@ -34,10 +38,10 @@ export default function IntegrationDiscovery(){
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
       <section className="min-w-0 rounded-2xl border bg-card p-5 sm:p-6"><h2 className="flex items-center gap-2 text-xl font-semibold"><Link2 aria-hidden="true" className="h-5 w-5 text-primary"/>Public launch link</h2><p className="mt-2 text-sm leading-6 text-muted-foreground">Choose a public source and confirm which published STEMCoach origin your operator uses. For a school or application that is not listed, use independent discovery until its integration has been reviewed.</p>
         <div className="mt-5 space-y-4">
-          <div><label htmlFor="integration-source" className="block text-sm font-medium">Education source</label><select id="integration-source" className="mt-2 min-h-11 w-full rounded-md border border-input bg-background px-3 text-sm" value={source} onChange={e=>{setSource(e.target.value as EducationSource);setCopyStatus("idle");}}>{EDUCATION_SOURCES.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
-          <div><label htmlFor="integration-origin" className="block text-sm font-medium">Confirmed published origin</label><select id="integration-origin" className="mt-2 min-h-11 w-full rounded-md border border-input bg-background px-3 text-sm" value={origin} onChange={e=>{setOrigin(e.target.value);setCopyStatus("idle");}}><option value="">Select a verified origin</option>{DISCOVERY_ORIGINS.map(value=><option key={value} value={value}>{value}</option>)}</select><p className="mt-1 text-xs text-muted-foreground">No automatic endpoint discovery or connectivity claim is made.</p></div>
-          {manifest&&<div className="min-w-0 rounded-xl border bg-muted/30 p-3"><label htmlFor="public-launch-url" className="text-xs font-semibold">Public URL</label><input id="public-launch-url" readOnly value={manifest.launchUrl} className="mt-2 min-h-11 w-full rounded-md border border-input bg-background px-2 font-mono text-xs" onFocus={e=>e.currentTarget.select()}/><div className="mt-3 flex flex-wrap gap-2"><Button onClick={()=>void copy()} variant="outline" className="min-h-11 gap-2"><Copy aria-hidden="true" className="h-4 w-4"/>Copy link</Button><Button onClick={download} variant="outline" className="min-h-11 gap-2"><Download aria-hidden="true" className="h-4 w-4"/>Download JSON</Button></div><p role="status" className="mt-2 text-xs text-muted-foreground">{copyStatus==="done"?"Link copied.":copyStatus==="failed"?"Copy unavailable. Select the URL and copy it manually.":"This link requires separate STEMCoach authentication."}</p></div>}
-          <Button asChild variant="outline" className="min-h-11 gap-2"><Link to="/education-partners">Preview student access<ArrowRight aria-hidden="true" className="h-4 w-4"/></Link></Button>
+          <div><label htmlFor="integration-source" className="block text-sm font-medium">Education source</label><select id="integration-source" className="mt-2 min-h-11 w-full rounded-md border border-input bg-background px-3 text-sm" value={source} onChange={e=>{setSource(e.target.value as EducationSource);resetCopy();}}>{EDUCATION_SOURCES.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
+          <div><label htmlFor="integration-origin" className="block text-sm font-medium">Confirmed published origin</label><select id="integration-origin" className="mt-2 min-h-11 w-full rounded-md border border-input bg-background px-3 text-sm" value={origin} onChange={e=>{setOrigin(e.target.value);resetCopy();}}><option value="">Select a verified origin</option>{DISCOVERY_ORIGINS.map(value=><option key={value} value={value}>{value}</option>)}</select><p className="mt-1 text-xs text-muted-foreground">No automatic endpoint discovery or connectivity claim is made.</p></div>
+          {manifest&&<div className="min-w-0 rounded-xl border bg-muted/30 p-3"><label htmlFor="public-launch-url" className="text-xs font-semibold">Public URL</label><input id="public-launch-url" readOnly value={manifest.launchUrl} className="mt-2 min-h-11 w-full rounded-md border border-input bg-background px-2 font-mono text-xs" onFocus={e=>e.currentTarget.select()}/><div className="mt-3 flex flex-wrap gap-2"><Button onClick={()=>void copy()} disabled={copyStatus==="pending"} variant="outline" className="min-h-11 gap-2"><Copy aria-hidden="true" className="h-4 w-4"/>Copy link</Button><Button onClick={download} variant="outline" className="min-h-11 gap-2"><Download aria-hidden="true" className="h-4 w-4"/>Download JSON</Button></div><p role="status" className="mt-2 text-xs text-muted-foreground">{copyStatus==="pending"?"Copying link…":copyStatus==="done"?"Link copied.":copyStatus==="failed"?"Copy unavailable. Select the URL and copy it manually.":"This link requires separate STEMCoach authentication."}</p></div>}
+          <Button asChild variant="outline" className="min-h-11 gap-2"><Link to={educationEntryPath(source)}>Preview student access<ArrowRight aria-hidden="true" className="h-4 w-4"/></Link></Button>
         </div>
       </section>
       <aside className="min-w-0 rounded-2xl border bg-card p-5 sm:p-6"><h2 className="flex items-center gap-2 text-xl font-semibold"><ShieldCheck aria-hidden="true" className="h-5 w-5 text-primary"/>Integration stages</h2><ol className="mt-4 space-y-4">{steps.map((step,index)=><li key={step.title} className="flex items-start gap-3"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 font-semibold text-primary">{index+1}</span><div className="min-w-0"><h3 className="font-semibold">{step.title}</h3><p className="mt-1 text-sm leading-5 text-muted-foreground">{step.detail}</p><p className="mt-1 flex items-center gap-1 text-xs font-medium text-muted-foreground">{index===0&&<CheckCircle2 aria-hidden="true" className="h-4 w-4 text-primary"/>}{step.status}</p></div></li>)}</ol></aside>
