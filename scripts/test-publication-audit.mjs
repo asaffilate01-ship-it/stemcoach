@@ -41,3 +41,6 @@ try {
 
 // Run the legacy selector and read-only quality audit in a separate synthetic database.
 await import("./test-mock-exam-selector-fixture.mjs");
+
+// Metadata-only backend readiness audit against an isolated synthetic database.
+await import("./test-backend-readiness-inventory.mjs");

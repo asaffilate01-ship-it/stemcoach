@@ -87,3 +87,7 @@ Sequential tests cover both time-window boundaries (by ageing fixture timestamps
 - PR #36: sponsored-course entitlement revocation, service-only permission boundaries, daily allowance and billing reconciliation.
 
 The older draft branches diverge from main. Forward-port only the verified pieces; do not merge the stale branches wholesale. Require the appropriate isolated database and end-to-end role/transaction tests before activating a production change.
+
+## Backend metadata inventory
+
+Use [backend-readiness-inventory.sql](backend-readiness-inventory.sql) in the independently confirmed STEMCoach project using read-only access. See [inventory scope and limitations](../BACKEND_READINESS_INVENTORY_20261210.md). Observed metadata is not a hosted security acceptance result.
