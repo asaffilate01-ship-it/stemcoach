@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { safePracticeReturn } from "@/lib/launchPractice";
 import { safeStudyAgendaReturn } from "@/lib/workspaceNavigation";
+import { safeCheckoutReturn } from "@/lib/purchaseRecovery";
 import { useUserRole } from "@/hooks/useUserRole";
 import type { Database } from "@/integrations/supabase/types";
 
@@ -22,10 +23,10 @@ export function ProtectedRoute({ children, requiredRole, allowedRoles }: Protect
 
   useEffect(() => {
     if (!loading && !user) {
-      const returnTo = safePracticeReturn(location.pathname + location.search) || safeStudyAgendaReturn(location.pathname + location.search);
+      const returnTo = safePracticeReturn(location.pathname + location.search) || safeStudyAgendaReturn(location.pathname + location.search) || safeCheckoutReturn(location.pathname + location.search + location.hash);
       navigate("/auth", { replace: true, state: returnTo ? { returnTo } : undefined });
     }
-  }, [user, loading, navigate, location.pathname, location.search]);
+  }, [user, loading, navigate, location.pathname, location.search, location.hash]);
 
   // Check role access after roles load
   useEffect(() => {

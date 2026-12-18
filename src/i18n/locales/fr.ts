@@ -292,6 +292,8 @@ const fr = {
   },
   // ── Auth ──
   auth: {
+    checkoutRecoveryTitle: "Reprendre la vérification du paiement",
+    checkoutRecoveryDescription: "Connectez-vous avec le compte utilisé pour payer. Le retour à la vérification ne déclenche aucun nouvel achat.",
     teacherInviteNotice: "L'accès enseignant est activé uniquement après acceptation de l'invitation de votre établissement.",
     signIn: "Se connecter",
     signUp: "S'inscrire",

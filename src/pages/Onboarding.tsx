@@ -1,6 +1,7 @@
 import { MascotAvatar } from "@/components/ui/mascot-avatar";
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link,useLocation,useNavigate } from "react-router-dom";
+import { safeEducationReturn } from "@/lib/partnerLearning";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { PageTransition } from "@/components/layout/PageTransition";
 import { Button } from "@/components/ui/button";
@@ -30,6 +31,9 @@ export default function Onboarding() {
   useDocumentTitle("Get Started");
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location=useLocation();
+  const incoming=location.state as {accountId?:unknown;educationReturn?:unknown}|null;
+  const partnerReturn=incoming?.accountId===user?.id?safeEducationReturn(incoming?.educationReturn):null;
   const { toast } = useToast();
   const [step, setStep] = useState<Step>("welcome");
   const [selectedCurriculum, setSelectedCurriculum] = useState("");
@@ -42,18 +46,21 @@ export default function Onboarding() {
 
   useEffect(() => {
     if (!user) return;
+    let active=true;
     supabase
       .from("user_quotas")
       .select("total_questions, subjects")
       .eq("user_id", user.id)
       .maybeSingle()
-      .then(({ data }) => {
+      .then(({ data,error }) => {
+        if(!active||error)return;
         if (data?.total_questions > 0 && data?.subjects?.length > 0) {
           navigate("/dashboard", { replace: true });
         } else if (data?.total_questions > 0) {
           navigate("/select-subjects", { replace: true });
         }
       });
+    return()=>{active=false;};
   }, [user, navigate]);
 
   const saveCurriculumAndContinue = async () => {
@@ -209,7 +216,7 @@ export default function Onboarding() {
               <motion.div key="preview" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} className="w-full">
                 <h2 className="mb-2 text-2xl font-bold">Here's what you'll get</h2>
                 <p className="mb-6 text-sm text-muted-foreground">
-                  After purchasing, you'll choose your subjects and levels to unlock your questions.
+                  Browse available learning resources, check access through your education provider, or choose a paid question pack. Purchased packs require subject and level selection.
                 </p>
 
                 <div className="mb-4">
@@ -260,6 +267,8 @@ export default function Onboarding() {
                 >
                   <CreditCard className="h-4 w-4" /> View Plans & Purchase
                 </Button>
+                <div className="mt-3 grid gap-2 sm:grid-cols-2"><Button variant="outline" asChild className="min-h-11 whitespace-normal"><Link to={partnerReturn??"/education-partners"}>Check education partner access</Link></Button><Button variant="outline" asChild className="min-h-11"><Link to="/subjects">Browse learning resources</Link></Button></div>
+                <p className="mt-3 text-xs leading-5 text-muted-foreground">Checking partner access or browsing does not start a purchase, grant a seat or change your existing credits.</p>
               </motion.div>
             )}
           </AnimatePresence>
