@@ -10,6 +10,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useUserRole } from "@/hooks/useUserRole";
 import { useTenantBranding } from "@/hooks/useTenantBranding";
 import { NotificationBell } from "./NotificationBell";
+import { WorkspaceTools } from "./WorkspaceTools";
 import { useTheme } from "@/hooks/useTheme";
 import {
   DropdownMenu,
@@ -112,8 +113,10 @@ export function AppHeader() {
   const { t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, signOut } = useAuth();
-  const { roles, loading: rolesLoading } = useUserRole();
+  const { user, signOut, loading: authLoading } = useAuth();
+  const { roles, loading: rolesLoading, error: rolesError } = useUserRole();
+  const verified = Boolean(user && !authLoading && !rolesLoading && !rolesError);
+  const context = { signedIn: Boolean(user) && !authLoading, rolesLoading: !verified, roles: verified ? roles : [] };
   const { theme, toggleTheme } = useTheme();
   const tenant = useTenantBranding();
 
@@ -123,7 +126,7 @@ export function AppHeader() {
   };
 
   const filterVisible = (items: NavItem[]) =>
-    items.filter(item => canShowNavItem(item, { signedIn: Boolean(user), rolesLoading, roles }));
+    items.filter(item => canShowNavItem(item, context));
 
   const topNav = filterVisible(navItems.filter(i => !i.group));
   const studyItems = filterVisible(navItems.filter(i => i.group === "study"));
@@ -139,8 +142,8 @@ export function AppHeader() {
     { label: t("nav.groupRewards"), items: socialItems },
   ].filter(group => group.items.length > 0);
 
-  const workspace = user && !rolesLoading ? workspaceDestination(roles) : null;
-  const currentWorkspace = user && !rolesLoading ? currentWorkspaceDestination(roles, location.pathname) : null;
+  const workspace = verified ? workspaceDestination(roles) : null;
+  const currentWorkspace = verified ? currentWorkspaceDestination(roles, location.pathname) : null;
   const additionalWorkspaces = workspace ? workspaceDestinations(roles).filter(item => item.to !== workspace.to) : [];
   const isActive = (path: string) => path === "/" ? location.pathname === "/" || location.pathname === "/home" : isWorkspacePath(location.pathname, path);
 
@@ -246,6 +249,7 @@ export function AppHeader() {
             </DropdownMenuContent>
           </DropdownMenu>
 
+          <WorkspaceTools key={JSON.stringify([user?.id || null,verified,context.roles])} context={context} pathname={location.pathname} placement="header"/>
           {/* Language selector */}
           <LanguageSelector />
           <button
