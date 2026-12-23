@@ -8,6 +8,13 @@
       "when": 1795508839905,
       "tag": "0000_restrict_tenant_creation",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798069773000,
+      "tag": "0001_omniqora_lms_receiver_inbox",
+      "breakpoints": true
     }
   ]
 }
