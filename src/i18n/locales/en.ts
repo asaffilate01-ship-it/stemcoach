@@ -292,6 +292,8 @@ const en = {
   },
   // ── Auth ──
   auth: {
+    checkoutRecoveryTitle: "Resume your checkout verification",
+    checkoutRecoveryDescription: "Sign in with the account used to pay. Returning to the verification screen does not start another purchase.",
     teacherInviteNotice: "Teacher access is activated only after accepting an invitation from an institution administrator.",
     signIn: "Sign In",
     signUp: "Sign Up",
