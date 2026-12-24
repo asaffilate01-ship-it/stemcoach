@@ -1,6 +1,11 @@
 const en = {
   // ── Nav & Layout ──
   nav: {
+    findTools: "Find a tool",
+    toolSearchPlaceholder: "Search study tools and workspaces",
+    clearToolSearch: "Clear search",
+    toolSearchCount: "{{count}} matching tools",
+    noMatchingTools: "No matching tools. Try another search.",
     integrationCentre: "Integration centre",
     allTools: "All tools",
     allToolsDescription: "Open learning tools and available workspaces.",

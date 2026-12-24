@@ -1,6 +1,11 @@
 const fr = {
   // ── Nav & Layout ──
   nav: {
+    findTools: "Trouver un outil",
+    toolSearchPlaceholder: "Rechercher des outils et espaces de travail",
+    clearToolSearch: "Effacer la recherche",
+    toolSearchCount: "{{count}} outils correspondants",
+    noMatchingTools: "Aucun outil correspondant. Essayez une autre recherche.",
     integrationCentre: "Centre d’intégration",
     allTools: "Tous les outils",
     allToolsDescription: "Ouvrir les outils et espaces disponibles.",
