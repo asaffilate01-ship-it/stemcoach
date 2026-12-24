@@ -165,7 +165,7 @@ function Workspace({
   close: () => void;
 }) {
   const de = brand === "traindirekt",
-    t = (en: string, ger: string) => (de ? ger : en);
+    caseLabel = (en: string, ger: string) => (de ? ger : en);
   const [list, setList] = useState<List>(),
     [file, setFile] = useState<Detail>(),
     [mail, setMail] = useState<Mail>(),
@@ -201,7 +201,7 @@ function Workspace({
       await fn();
     } catch {
       setError(
-        t(
+        caseLabel(
           "Action not confirmed. Check MFA, permissions and outstanding items. Refresh before retrying.",
           "Aktion nicht bestätigt. MFA, Rechte und offene Aufgaben prüfen. Vor erneutem Versuch aktualisieren.",
         ),
@@ -298,7 +298,7 @@ function Workspace({
     list?.people.find((x) => x.id === id)?.name || id;
   const owner = (id = uid) => (
     <label>
-      {t("Assigned to", "Zuständig")}
+      {caseLabel("Assigned to", "Zuständig")}
       <select name="owner" defaultValue={id} required>
         {list?.people.map((x) => (
           <option key={x.id} value={x.id}>
@@ -310,7 +310,7 @@ function Workspace({
   );
   const due = (value?: string) => (
     <label>
-      {t("Due date", "Fällig am")}
+      {caseLabel("Due date", "Fällig am")}
       <input name="due" type="date" required defaultValue={value} />
     </label>
   );
@@ -366,10 +366,10 @@ function Workspace({
       setTimeout(() => URL.revokeObjectURL(a.href), 3000);
     });
   const labels = [
-    t("Files", "Akten"),
-    t("Unfiled mail", "Posteingang"),
-    t("Due tasks", "Aufgaben"),
-    t("Current file", "Aktuelle Akte"),
+    caseLabel("Files", "Akten"),
+    caseLabel("Unfiled mail", "Posteingang"),
+    caseLabel("Due tasks", "Aufgaben"),
+    caseLabel("Current file", "Aktuelle Akte"),
   ];
   return (
     <dialog
@@ -386,13 +386,13 @@ dialog.eduCases{box-shadow:0 18px 50px #061b3155;margin:auto;padding:0;border:0;
       <div className="bar top">
         <div>
           <strong>
-            {label[brand]} · {t("Case files", "Fallakten")}
+            {label[brand]} · {caseLabel("Case files", "Fallakten")}
           </strong>
           <small>
             {list?.centre} {list?.mailbox} · {list?.role}
           </small>
         </div>
-        {button(t("Close", "Schließen"), close)}
+        {button(caseLabel("Close", "Schließen"), close)}
       </div>
       {error && <div role="alert">{error}</div>}
       <fieldset disabled={busy}>
@@ -411,7 +411,7 @@ dialog.eduCases{box-shadow:0 18px 50px #061b3155;margin:auto;padding:0;border:0;
               {v}
             </button>
           ))}
-          {button(t("Refresh", "Aktualisieren"), () =>
+          {button(caseLabel("Refresh", "Aktualisieren"), () =>
             run(async () => {
               setMail(undefined);
               await refresh(file?.id);
@@ -420,9 +420,9 @@ dialog.eduCases{box-shadow:0 18px 50px #061b3155;margin:auto;padding:0;border:0;
         </div>
         <small role="status">
           {busy
-            ? t("Loading…", "Lädt…")
+            ? caseLabel("Loading…", "Lädt…")
             : list && !list.sendEnabled
-              ? t(
+              ? caseLabel(
                   "Outbound email disabled · drafts only",
                   "Versand deaktiviert · nur Entwürfe",
                 )
@@ -438,29 +438,29 @@ dialog.eduCases{box-shadow:0 18px 50px #061b3155;margin:auto;padding:0;border:0;
                 </p>
                 <small>
                   {date(mail.at)} · {mail.attachments}{" "}
-                  {t(
+                  {caseLabel(
                     "attachments in original mailbox",
                     "Anhänge im Originalpostfach",
                   )}
                 </small>
                 <p>{mail.body}</p>
                 <div className="bar">
-                  {button(t("Dismiss", "Ausblenden"), () => setMail(undefined))}
+                  {button(caseLabel("Dismiss", "Ausblenden"), () => setMail(undefined))}
                   {file &&
                     canEdit &&
                     (!mail.file
                       ? button(
-                          t("File under ", "Zuordnen zu ") + file.ref,
+                          caseLabel("File under ", "Zuordnen zu ") + file.ref,
                           () => edit("link", mail.id),
                         )
                       : mail.file === file.id &&
                         button(
-                          t("Unlink from file", "Zuordnung entfernen"),
+                          caseLabel("Unlink from file", "Zuordnung entfernen"),
                           () => edit("unlink", mail.id),
                         ))}
                   {!file && !mail.file && (
                     <p>
-                      {t(
+                      {caseLabel(
                         "Open a file first, then choose this email.",
                         "Zuerst eine Akte öffnen, dann diese E-Mail wählen.",
                       )}
@@ -479,25 +479,25 @@ dialog.eduCases{box-shadow:0 18px 50px #061b3155;margin:auto;padding:0;border:0;
                 }}
               >
                 <input
-                  placeholder={t(
+                  placeholder={caseLabel(
                     "Name, reference or subject",
                     "Name, Referenz oder Betreff",
                   )}
-                  aria-label={t("Search", "Suche")}
+                  aria-label={caseLabel("Search", "Suche")}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
-                <button>{t("Search", "Suchen")}</button>
+                <button>{caseLabel("Search", "Suchen")}</button>
               </form>
             )}
             {tab === 0 && (
               <>
                 {!readOnly &&
                   section(
-                    t("Create case file", "Akte anlegen"),
+                    caseLabel("Create case file", "Akte anlegen"),
                     <form onSubmit={submit("create")}>
                       <label>
-                        {t("Record type", "Kategorie")}
+                        {caseLabel("Record type", "Kategorie")}
                         <select name="kind">
                           {"student application candidate course module tutor staff employer apprentice complaint assessment funding support"
                             .split(" ")
@@ -508,14 +508,14 @@ dialog.eduCases{box-shadow:0 18px 50px #061b3155;margin:auto;padding:0;border:0;
                       </label>
                       {field(
                         "ref",
-                        t(
+                        caseLabel(
                           "Record reference · check against source",
                           "Referenz mit Quelle abgleichen",
                         ),
                       )}
-                      {field("title", t("File title", "Titel"))}
+                      {field("title", caseLabel("File title", "Titel"))}
                       {due()}
-                      <button>{t("Create file", "Anlegen")}</button>
+                      <button>{caseLabel("Create file", "Anlegen")}</button>
                     </form>,
                   )}
                 {list.records.map((c) => (
@@ -530,14 +530,14 @@ dialog.eduCases{box-shadow:0 18px 50px #061b3155;margin:auto;padding:0;border:0;
                     </small>
                     <strong>{c.title}</strong>
                     {person(c.owner)} · {c.due} · {c.open}{" "}
-                    {t("open tasks", "offene Aufgaben")} ·{" "}
+                    {caseLabel("open tasks", "offene Aufgaben")} ·{" "}
                     <span className={c.priority !== "normal" ? "alert" : ""}>
                       {c.priority}
                     </span>
                   </button>
                 ))}
                 {!list.records.length && (
-                  <p>{t("No matching files.", "Keine passenden Akten.")}</p>
+                  <p>{caseLabel("No matching files.", "Keine passenden Akten.")}</p>
                 )}
               </>
             )}
@@ -546,7 +546,7 @@ dialog.eduCases{box-shadow:0 18px 50px #061b3155;margin:auto;padding:0;border:0;
                 <p>
                   {file
                     ? file.ref + " · " + file.title
-                    : t(
+                    : caseLabel(
                         "Select a case before filing.",
                         "Vor Zuordnung Akte wählen.",
                       )}
@@ -554,7 +554,7 @@ dialog.eduCases{box-shadow:0 18px 50px #061b3155;margin:auto;padding:0;border:0;
                 {mails(list.mail)}
                 {!list.mail.length && (
                   <p>
-                    {t(
+                    {caseLabel(
                       "No matching unfiled mail.",
                       "Keine passenden Nachrichten.",
                     )}
@@ -577,18 +577,18 @@ dialog.eduCases{box-shadow:0 18px 50px #061b3155;margin:auto;padding:0;border:0;
                   </button>
                 ))}
                 {!list.tasks.length && (
-                  <p>{t("No open tasks.", "Keine offenen Aufgaben.")}</p>
+                  <p>{caseLabel("No open tasks.", "Keine offenen Aufgaben.")}</p>
                 )}
               </>
             )}
             {tab < 3 && (
               <div className="bar">
                 {offset > 0 &&
-                  button(t("Previous", "Zurück"), () =>
+                  button(caseLabel("Previous", "Zurück"), () =>
                     run(() => refresh(file?.id, offset - 100)),
                   )}
                 {list.more &&
-                  button(t("Next", "Weiter"), () =>
+                  button(caseLabel("Next", "Weiter"), () =>
                     run(() => refresh(file?.id, offset + 100)),
                   )}
               </div>
@@ -605,7 +605,7 @@ dialog.eduCases{box-shadow:0 18px 50px #061b3155;margin:auto;padding:0;border:0;
                   </p>
                   {canEdit &&
                     section(
-                      t("Manage file", "Akte bearbeiten"),
+                      caseLabel("Manage file", "Akte bearbeiten"),
                       <form onSubmit={submit("manage")}>
                         {owner(file.owner)}
                         {due(file.due)}
@@ -618,21 +618,21 @@ dialog.eduCases{box-shadow:0 18px 50px #061b3155;margin:auto;padding:0;border:0;
                           </select>
                         </label>
                         <label>
-                          {t("Priority", "Priorität")}
+                          {caseLabel("Priority", "Priorität")}
                           <select name="priority" defaultValue={file.priority}>
                             <option>normal</option>
                             <option>high</option>
                             <option>urgent</option>
                           </select>
                         </label>
-                        <button>{t("Save changes", "Speichern")}</button>
+                        <button>{caseLabel("Save changes", "Speichern")}</button>
                       </form>,
                     )}
                 </article>
                 <div className="cols">
                   <div>
                     {section(
-                      t("Tasks", "Aufgaben") + " · " + file.tasks.length,
+                      caseLabel("Tasks", "Aufgaben") + " · " + file.tasks.length,
                       <>
                         {file.tasks.map((x) => (
                           <article key={x.id}>
@@ -641,25 +641,25 @@ dialog.eduCases{box-shadow:0 18px 50px #061b3155;margin:auto;padding:0;border:0;
                               ? "✓"
                               : canEdit &&
                                 (manager || x.owner === uid) &&
-                                button(t("Complete", "Erledigen"), () =>
+                                button(caseLabel("Complete", "Erledigen"), () =>
                                   edit("complete", x.id),
                                 )}
                           </article>
                         ))}
                         {canEdit && (
                           <form onSubmit={submit("task")}>
-                            {field("title", t("New task", "Neue Aufgabe"))}
+                            {field("title", caseLabel("New task", "Neue Aufgabe"))}
                             {owner()}
                             {due()}
                             <button>
-                              {t("Add task", "Aufgabe hinzufügen")}
+                              {caseLabel("Add task", "Aufgabe hinzufügen")}
                             </button>
                           </form>
                         )}
                       </>,
                     )}
                     {section(
-                      t("Notes", "Notizen") + " · " + file.notes.length,
+                      caseLabel("Notes", "Notizen") + " · " + file.notes.length,
                       <>
                         {file.notes.map((n) => (
                           <article key={n.id}>
@@ -672,16 +672,16 @@ dialog.eduCases{box-shadow:0 18px 50px #061b3155;margin:auto;padding:0;border:0;
                         {canEdit && (
                           <form onSubmit={submit("note")}>
                             <label>
-                              {t("Internal note", "Interne Notiz")}
+                              {caseLabel("Internal note", "Interne Notiz")}
                               <textarea required name="text" />
                             </label>
-                            <button>{t("Add note", "Hinzufügen")}</button>
+                            <button>{caseLabel("Add note", "Hinzufügen")}</button>
                           </form>
                         )}
                       </>,
                     )}
                     {section(
-                      t("Documents", "Dokumente") +
+                      caseLabel("Documents", "Dokumente") +
                         " · " +
                         file.documents.length,
                       <>
@@ -695,7 +695,7 @@ dialog.eduCases{box-shadow:0 18px 50px #061b3155;margin:auto;padding:0;border:0;
                           <form onSubmit={submit("upload")}>
                             {field(
                               "name",
-                              t("Document title", "Dokumenttitel"),
+                              caseLabel("Document title", "Dokumenttitel"),
                             )}
                             <label>
                               PDF · 512 KiB
@@ -707,7 +707,7 @@ dialog.eduCases{box-shadow:0 18px 50px #061b3155;margin:auto;padding:0;border:0;
                               />
                             </label>
                             <button>
-                              {t("Add reviewed PDF", "Geprüfte PDF hinzufügen")}
+                              {caseLabel("Add reviewed PDF", "Geprüfte PDF hinzufügen")}
                             </button>
                           </form>
                         )}
@@ -716,13 +716,13 @@ dialog.eduCases{box-shadow:0 18px 50px #061b3155;margin:auto;padding:0;border:0;
                   </div>
                   <div>
                     {section(
-                      t("Filed mail", "Zugeordnete E-Mails") +
+                      caseLabel("Filed mail", "Zugeordnete E-Mails") +
                         " · " +
                         file.messages.length,
                       <>
                         {mails(file.messages)}
                         {button(
-                          t("Browse unfiled mail", "Posteingang öffnen"),
+                          caseLabel("Browse unfiled mail", "Posteingang öffnen"),
                           () => {
                             setSearch("");
                             setTab(1);
@@ -736,16 +736,16 @@ dialog.eduCases{box-shadow:0 18px 50px #061b3155;margin:auto;padding:0;border:0;
                     )}
                     {canEdit &&
                       section(
-                        t("Compose email", "E-Mail verfassen"),
+                        caseLabel("Compose email", "E-Mail verfassen"),
                         <form onSubmit={submit("draft")}>
-                          {field("to", t("Recipient", "Empfänger"), "email")}
-                          {field("subject", t("Subject", "Betreff"))}
+                          {field("to", caseLabel("Recipient", "Empfänger"), "email")}
+                          {field("subject", caseLabel("Subject", "Betreff"))}
                           <label>
-                            {t("Message", "Nachricht")}
+                            {caseLabel("Message", "Nachricht")}
                             <textarea required name="body" />
                           </label>
                           <label>
-                            {t("Document", "Dokument")}
+                            {caseLabel("Document", "Dokument")}
                             <select name="document">
                               <option value="">—</option>
                               {file.documents.map((d) => (
@@ -756,12 +756,12 @@ dialog.eduCases{box-shadow:0 18px 50px #061b3155;margin:auto;padding:0;border:0;
                             </select>
                           </label>
                           <button>
-                            {t("Save draft", "Entwurf speichern")}
+                            {caseLabel("Save draft", "Entwurf speichern")}
                           </button>
                         </form>,
                       )}
                     {section(
-                      t("Outbox", "Postausgang") + " · " + file.outbox.length,
+                      caseLabel("Outbox", "Postausgang") + " · " + file.outbox.length,
                       file.outbox.map((d) => (
                         <article key={d.id}>
                           <strong>{d.subject}</strong>
@@ -786,14 +786,14 @@ dialog.eduCases{box-shadow:0 18px 50px #061b3155;margin:auto;padding:0;border:0;
                                 <input type="hidden" name="item" value={d.id} />
                                 {field(
                                   "recipient",
-                                  t(
+                                  caseLabel(
                                     "Retype recipient to approve",
                                     "Empfänger zur Freigabe wiederholen",
                                   ),
                                   "email",
                                 )}
                                 <button>
-                                  {t(
+                                  {caseLabel(
                                     "Approve and queue",
                                     "Freigeben und einreihen",
                                   )}
@@ -803,7 +803,7 @@ dialog.eduCases{box-shadow:0 18px 50px #061b3155;margin:auto;padding:0;border:0;
                           {canEdit &&
                             ["draft", "queued"].includes(d.state) &&
                             button(
-                              t("Cancel draft or queue", "Abbrechen"),
+                              caseLabel("Cancel draft or queue", "Abbrechen"),
                               () => edit("cancel", d.id),
                             )}
                           {manager &&
@@ -813,12 +813,12 @@ dialog.eduCases{box-shadow:0 18px 50px #061b3155;margin:auto;padding:0;border:0;
                                 <input type="hidden" name="item" value={d.id} />
                                 {field(
                                   "evidence",
-                                  t("Provider evidence", "Versandnachweis"),
+                                  caseLabel("Provider evidence", "Versandnachweis"),
                                 )}
                                 <button>
                                   {a === "confirmSent"
-                                    ? t("Confirm sent", "Versand bestätigt")
-                                    : t("Confirm unsent", "Nicht versandt")}
+                                    ? caseLabel("Confirm sent", "Versand bestätigt")
+                                    : caseLabel("Confirm unsent", "Nicht versandt")}
                                 </button>
                               </form>
                             ))}
@@ -828,7 +828,7 @@ dialog.eduCases{box-shadow:0 18px 50px #061b3155;margin:auto;padding:0;border:0;
                   </div>
                 </div>
                 {section(
-                  t("History", "Verlauf"),
+                  caseLabel("History", "Verlauf"),
                   file.history.map((e) => (
                     <p key={e.seq}>
                       {date(e.at)} · {person(e.actor)} · {e.action} · {e.item}
@@ -838,16 +838,16 @@ dialog.eduCases{box-shadow:0 18px 50px #061b3155;margin:auto;padding:0;border:0;
                 {manager &&
                   section(
                     file.status === "closed"
-                      ? t("Reopen case", "Akte wieder öffnen")
-                      : t("Close case", "Akte abschließen"),
+                      ? caseLabel("Reopen case", "Akte wieder öffnen")
+                      : caseLabel("Close case", "Akte abschließen"),
                     <form
                       onSubmit={submit(
                         file.status === "closed" ? "reopen" : "close",
                       )}
                     >
-                      {field("reason", t("Reason", "Grund"))}
+                      {field("reason", caseLabel("Reason", "Grund"))}
                       <button>
-                        {t("Confirm status change", "Status bestätigen")}
+                        {caseLabel("Confirm status change", "Status bestätigen")}
                       </button>
                     </form>,
                   )}
