@@ -15,6 +15,13 @@
       "when": 1798069773000,
       "tag": "0001_omniqora_lms_receiver_inbox",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798217173914,
+      "tag": "0002_oq_inbox_duplicate_identity_guard",
+      "breakpoints": true
     }
   ]
 }
