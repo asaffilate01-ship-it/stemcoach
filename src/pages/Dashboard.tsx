@@ -1,3 +1,4 @@
+import AcademicDesk from "@/components/AcademicDesk";
 import EducationCases from "@/components/EducationCases";
 import { MascotAvatar } from "@/components/ui/mascot-avatar";
 import { useStudentDashboard } from "@/hooks/useStudentDashboard";
@@ -74,7 +75,7 @@ export default function Dashboard() {
       <AppHeader />
       <PageTransition>
         <main id="main-content" className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 pb-28 sm:px-6 md:py-8 xl:px-10">
-          <EducationCases brand="stemcoach" />
+          <AcademicDesk /><EducationCases brand="stemcoach" />
           {/* Welcome header with STEMCoach */}
           <motion.div
             initial={{ opacity: 0, y: 8 }}

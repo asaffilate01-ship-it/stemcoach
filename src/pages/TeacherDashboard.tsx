@@ -1,3 +1,4 @@
+import AcademicDesk from "@/components/AcademicDesk";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TeacherActionInbox } from "@/components/learning/TeacherActionInbox";
 import { buildTeacherTriage, type TriageItem } from "@/lib/teacherTriage";
@@ -304,6 +305,7 @@ function TeacherWorkspace() {
       <AppHeader />
       <PageTransition>
         <main id="main-content" className="mx-auto w-full max-w-[1440px] px-4 py-6 pb-28 sm:px-6 xl:px-10">
+          <AcademicDesk />
           {/^https:\/\/[a-z0-9.-]+$/i.test(import.meta.env.VITE_COURSE_STUDIO_ORIGIN || "") && <div className="flex flex-wrap gap-x-5 text-sm font-semibold"><a className="inline-flex min-h-11 items-center underline underline-offset-4" target="_blank" rel="noopener noreferrer" href={`${import.meta.env.VITE_COURSE_STUDIO_ORIGIN}/?org=stemcoach`}>Staff course and slide studio</a></div>}
           <div className="mb-6 flex flex-col gap-4 rounded-2xl border border-slate-700 bg-slate-900 p-5 text-white sm:flex-row sm:items-center sm:justify-between md:p-7">
             <div><div className="mb-2 text-xs font-semibold uppercase tracking-widest text-blue-200">{t("teacherDashboard.label")}</div><h1 className="text-2xl font-bold sm:text-3xl">{t("teacherDashboard.title")}</h1><p className="mt-2 max-w-2xl text-sm text-slate-200">{t("teacherDashboard.description")}</p></div>
