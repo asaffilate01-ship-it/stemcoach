@@ -89,6 +89,7 @@ const PageLoader = () => (
 );
 
 // Public (always reachable) page wrapper
+const Today = lazy(() => import("./features/today/Today"));
 const Pub = ({ children }: { children: React.ReactNode }) => (
   <PageTransition>{children}</PageTransition>
 );
@@ -168,6 +169,7 @@ const App = () => {
                     <Route path="/progress-report" element={<ProtectedRoute><ProgressReports /></ProtectedRoute>} />
                     <Route path="/mastery" element={<ProtectedRoute><Mastery /></ProtectedRoute>} />
                     <Route path="/education-connections" element={<ProtectedRoute><EducationConnections /></ProtectedRoute>} />
+                    <Route path="/today" element={<ProtectedRoute allowedRoles={["student", "admin"]}><Today /></ProtectedRoute>} />
                     <Route path="/study-agenda" element={<ProtectedRoute allowedRoles={["student", "admin"]}><EducationConnections agendaOnly /></ProtectedRoute>} />
                     <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
 

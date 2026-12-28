@@ -22,6 +22,7 @@ function InstitutionWorkspace() {
   const { user } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [filter,setFilter]=useState("");
   const [tab, setTab] = useState<"branding" | "members" | "teachers" | "reports" | "settings">("members");
 
   // Fetch tenant where user is admin
@@ -118,6 +119,7 @@ function InstitutionWorkspace() {
 
   const pendingMembers = members.filter((m: any) => m.status === "pending");
   const approvedMembers = members.filter((m: any) => m.status === "approved");
+  const matchingMembers=approvedMembers.filter((m:any)=>[m.display_name,m.role].some(x=>typeof x==="string"&&x.toLowerCase().includes(filter.trim().toLowerCase())));
   const approvedStudents = approvedMembers.filter((m: any) => m.role === "student").length;
   const approvedTeachers = approvedMembers.filter((m: any) => m.role === "teacher").length;
   const maxStudents = typeof tenant?.max_students === "number" && Number.isSafeInteger(tenant.max_students) && tenant.max_students >= 0 ? tenant.max_students : null;
@@ -229,7 +231,9 @@ function InstitutionWorkspace() {
             <div>
               <h3 className="mb-3 text-lg font-semibold">Active Members ({approvedMembers.length})</h3>
               <div className="space-y-2">
-                {approvedMembers.map((m: any) => (
+                <input type="search" value={filter} onChange={e=>setFilter(e.target.value)} aria-label="Filter active members by name or role" placeholder="Find by name or role" className="min-h-12 w-full rounded-xl border bg-background px-3"/>
+                <p className="text-sm" role="status">{matchingMembers.length} of {approvedMembers.length} active members</p>
+                {matchingMembers.map((m: any) => (
                   <div key={m.id} className="rounded-xl border bg-card flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                     <div>
                       <div className="text-sm font-semibold">{m.display_name}</div>

@@ -8,7 +8,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { useQuotaGate } from "@/hooks/useQuotaGate";
-import { subjects } from "@/data/questions";
 import { type MockExamTemplate } from "@/data/mockExamTemplates";
 import { launchExamTemplates as mockExamTemplates } from "@/lib/launchDiscovery";
 import { ExamBrowse } from "@/components/mock-exam/ExamBrowse";
@@ -46,6 +45,7 @@ function ExamWorkspace({ accountId }: { accountId: string | null }) {
   const answerSnapshot = useRef<Record<number, string>>({});
   const [flagged, setFlagged] = useState<Set<number>>(new Set());
   const [questions, setQuestions] = useState<MockExamQuestion[]>([]);
+  const sessionId = useRef<string | null>(null);
   const activeSheet = useRef<MockExamQuestion[] | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [confirmedResult, setConfirmedResult] = useState<ConfirmedMockExamResult | null>(null);
@@ -100,11 +100,6 @@ function ExamWorkspace({ accountId }: { accountId: string | null }) {
     setSubmitting(true);
     setState("grading");
 
-    const examName =
-      selectedTemplate?.name ||
-      subjects.find((s) => s.id === examSubject)?.name ||
-      examSubject;
-
     const submissions = questions.map((q, i) => ({ question_id: q.id, answer: answerSnapshot.current[i] ?? null }));
     try {
       const { data: { session }, error: sessionError } = await supabase.auth.getSession();
@@ -114,9 +109,8 @@ function ExamWorkspace({ accountId }: { accountId: string | null }) {
       const { data, error } = await supabase.functions.invoke("grade-mock-exam", {
         headers: { Authorization: "Bearer " + session.access_token },
         body: {
+          session_id: sessionId.current,
           submissions,
-          exam_name: examName,
-          subject: selectedTemplate?.subject || examSubject,
         },
       });
 
@@ -158,7 +152,7 @@ function ExamWorkspace({ accountId }: { accountId: string | null }) {
         setSubmitting(false);
       }
     }
-  }, [accountId, questions, selectedTemplate, examSubject, toast, refreshQuota, t]);
+  }, [accountId, questions, toast, refreshQuota, t]);
 
   useEffect(() => {
     if (state !== "active" || examDeadlineRef.current === null) return;
@@ -208,7 +202,9 @@ function ExamWorkspace({ accountId }: { accountId: string | null }) {
       const { data: { session }, error: sessionError } = await supabase.auth.getSession();
       if (!isCurrent()) return;
       if (sessionError || !session || session.user.id !== accountId) throw new Error("Exam account changed");
-      const { data, error } = await supabase.rpc("get_mock_exam_questions" as any, {
+      const issuedId = crypto.randomUUID();
+      const { data, error } = await supabase.rpc("start_verified_mock" as any, {
+        _id: issuedId, _minutes: dur,
         _subject: subj,
         _curriculum: curr,
         _count: qCount,
@@ -232,6 +228,7 @@ function ExamWorkspace({ accountId }: { accountId: string | null }) {
 
       const sheet = requireMockExamSheet(data, subj, qCount);
       setConfirmedResult(null);
+      sessionId.current = issuedId;
       activeSheet.current = sheet;
       setQuestions(sheet);
       setSubmitting(false);

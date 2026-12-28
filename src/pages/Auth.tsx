@@ -125,6 +125,7 @@ export default function Auth() {
         if (practiceReturn && roles?.some(row => row.role === "student")) { navigate(practiceReturn); return; }
         if (userRole === "teacher") navigate("/teacher");
         else if (userRole === "parent") navigate("/parent");
+        else if (userRole === "student") navigate("/today");
         else navigate("/subjects");
       }
     } catch (error: any) {

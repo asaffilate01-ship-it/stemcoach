@@ -155,14 +155,17 @@ async function gradeEssay(params: any, apiKey: string, userId: string) {
     .eq("id", question_id).eq("review_status", "published").single();
   if (questionError || !fullQ) return jsonRes({ error: "Published question not found" }, 404);
 
-  const { data: quota } = await sb.from("user_quotas").select("total_questions, used_questions, subjects").eq("user_id", userId).maybeSingle();
+  const { data: quota, error: quotaError } = await sb.from("user_quotas").select("total_questions, used_questions, subjects").eq("user_id", userId).maybeSingle();
+  if (quotaError) return jsonRes({ error: "Allowance unavailable" }, 503);
+  if (!fullQ.mark_scheme?.trim() || !fullQ.model_answer?.trim() || !(fullQ.max_marks>0)) return jsonRes({error:"Rubric awaiting review"},409);
   if (quota?.total_questions > 0) {
     if (quota.used_questions >= quota.total_questions) return jsonRes({ error: "Question allowance exhausted" }, 403);
     if (quota.subjects?.length && !quota.subjects.includes(fullQ.subject)) return jsonRes({ error: "Subject is not included in your plan" }, 403);
   } else {
-    const { count } = await sb.from("attempts").select("id, questions!inner(subject)", { count: "exact", head: true })
+    const { count, error: countError } = await sb.from("attempts").select("id, questions!inner(subject)", { count: "exact", head: true })
       .eq("user_id", userId).eq("questions.subject", fullQ.subject);
-    if ((count || 0) >= 5) return jsonRes({ error: "Free question allowance exhausted for this subject" }, 403);
+    if (countError || count == null) return jsonRes({error:"Usage unavailable"},503);
+    if (count >= 5) return jsonRes({ error: "Free question allowance exhausted for this subject" }, 403);
   }
 
   const question_text = fullQ.question_text;
@@ -171,17 +174,6 @@ async function gradeEssay(params: any, apiKey: string, userId: string) {
   const topic = fullQ.topic;
   const mark_scheme = fullQ.mark_scheme || fullQ.worked_solution;
   const model_answer = fullQ.model_answer || fullQ.correct_answer;
-
-  // Cache key: question + normalized student answer
-  const cacheKey = makeCacheKey({ q: question_text.slice(0, 500), a: student_answer.slice(0, 500) });
-
-  // Check cache
-  const cached = await getCache("grade-essay", question_id, cacheKey);
-  if (cached) {
-    const grading = JSON.parse(cached);
-    const recorded = await recordEssayResult(sb, userId, question_id, student_answer, grading, max_marks, fullQ.points || 1, quota?.total_questions > 0);
-    return jsonRes({ grading, ...recorded });
-  }
 
   const systemPrompt = `You are an expert ${subject || "STEM"} examiner marking a student's essay/extended answer. 
 You must grade ACCURATELY against the mark scheme. Be fair but rigorous.
@@ -230,14 +222,9 @@ Maximum marks available: ${max_marks || 6}`;
 
   const toolCall = result.data.choices[0]?.message?.tool_calls?.[0];
   const grading = toolCall ? JSON.parse(toolCall.function.arguments) : null;
-  if (!grading) return jsonRes({ error: "The grading service returned no result" }, 502);
+  if (!grading || !Number.isFinite(grading.score) || grading.score<0 || grading.score>max_marks) return jsonRes({ error: "The grading service returned no result" }, 502);
   grading.max_marks = max_marks;
   grading.score = Math.max(0, Math.min(max_marks, Number(grading.score) || 0));
-
-  // Cache the grading result
-  if (grading) {
-    setCache(JSON.stringify(grading), "grade-essay", question_id, cacheKey);
-  }
 
   const recorded = await recordEssayResult(sb, userId, question_id, student_answer, grading, max_marks, fullQ.points || 1, quota?.total_questions > 0);
   return jsonRes({ grading, ...recorded });

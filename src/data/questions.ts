@@ -76,7 +76,7 @@ export const subjects: SubjectInfo[] = [
     icon: "⟨⟩",
     color: "0 84% 60%",
     questionCount: 0,
-    topics: ["Programming", "Algorithms", "Data Structures", "Databases", "Networking", "Cybersecurity", "Operating Systems", "AI"],
+    topics: ["Programming", "Algorithms", "Data Structures", "Databases", "Networking", "Cybersecurity", "Operating Systems", "AI", "Cloud Computing", "Web Technology", "Data Science"],
     mascotImage: "/assets/codey.png",
   },
   {

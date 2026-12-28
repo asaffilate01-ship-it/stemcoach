@@ -90,6 +90,7 @@ serve(async (req) => {
     if (!assignmentId) {
       const quotaResult = await admin.from("user_quotas").select("total_questions, used_questions, subjects")
         .eq("user_id", user.id).maybeSingle();
+      if (quotaResult.error) throw new HttpError(503,"Allowance unavailable");
       quota = quotaResult.data;
       if (quota?.total_questions > 0) {
         if (quota.used_questions >= quota.total_questions) throw new HttpError(403, "Question allowance exhausted");
@@ -99,7 +100,8 @@ serve(async (req) => {
           .select("id, questions!inner(subject)", { count: "exact", head: true })
           .eq("user_id", user.id).eq("questions.subject", question.subject);
         if (countError) throw countError;
-        if ((count || 0) >= FREE_QUESTIONS_PER_SUBJECT) throw new HttpError(403, "Free question allowance exhausted for this subject");
+        if (count === null) throw new HttpError(503,"Usage unavailable");
+        if (count >= FREE_QUESTIONS_PER_SUBJECT) throw new HttpError(403, "Free question allowance exhausted for this subject");
       }
     }
 

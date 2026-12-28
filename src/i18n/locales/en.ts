@@ -1,5 +1,6 @@
 const en = {
   // ── Nav & Layout ──
+  today: { open: "Open today’s lesson" },
   nav: {
     integrationCentre: "Integration centre",
     allTools: "All tools",

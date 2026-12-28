@@ -15,14 +15,19 @@
     "test:e2e": "playwright test",
     "knowledge:preview": "node scripts/sync-omniqora-learning.mjs --dry-run",
     "knowledge:sync": "node scripts/sync-omniqora-learning.mjs --apply",
-    "release:preflight": "npm run typecheck && npm run lint -- --max-warnings 30 && npm test && npm run test:publication-audit && npm run test:mock-exam-atomic && npm run build && npm run test:e2e",
+    "release:preflight": "npm run typecheck && npm run lint -- --max-warnings 30 && npm test && npm run test:publication-audit && npm run test:mock-exam-atomic && npm run test:verified-mocks && npm run test:tuition-db && npm run test:institutions && npm run build && npm run test:e2e",
     "test:mock-exam-atomic": "node scripts/test-mock-exam-atomic-fixture.mjs",
     "test:publication-audit": "node scripts/test-publication-audit.mjs",
-    "test:tuition-db": "node scripts/test-tuition.mjs"
+    "test:tuition-db": "node scripts/test-tuition.mjs",
+    "native:sync": "npm run build && node scripts/native-sync.mjs",
+    "test:institutions": "node scripts/test-institution-path.mjs",
+    "test:verified-mocks": "node scripts/test-verified-mocks.mjs"
   },
   "dependencies": {
-    "@capacitor/android": "^8.5.1",
-    "@capacitor/core": "^8.5.1",
+    "@capacitor/android": "8.5.3",
+    "@capacitor/cli": "8.5.3",
+    "@capacitor/core": "8.5.3",
+    "@capacitor/ios": "8.5.3",
     "@hookform/resolvers": "^5.2.2",
     "@radix-ui/react-accordion": "^1.2.11",
     "@radix-ui/react-alert-dialog": "^1.1.14",

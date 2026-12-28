@@ -31,5 +31,5 @@ export function canUseStudyAgenda(roles: readonly string[]): boolean {
 
 /** Canonical, non-authorising return destination; no arbitrary queries or redirects. */
 export function safeStudyAgendaReturn(value: unknown): string | null {
-  return value === "/study-agenda" ? value : null;
+  return value === "/study-agenda" || value === "/today" ? value : null;
 }
