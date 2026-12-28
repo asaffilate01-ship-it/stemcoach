@@ -14,6 +14,8 @@ type Track=typeof listeningTracks[number];
 
 function PhrasePlayer({track,index,c,language}:{track:Track;index:number;c:Copy;language:"en"|"de"}){
   const phrase=track.phrases[index];
+  const [guess,setGuess]=useState<number|null>(null);
+  const options=track.phrases.map((item,i)=>({i,text:language==="de"?item.meaningDe:item.meaningEn})).sort((a,b)=>a.text.localeCompare(b.text,language));
   const [voices,setVoices]=useState<SpeechSynthesisVoice[]>([]);
   const [revealed,setRevealed]=useState(false);
   const [speaking,setSpeaking]=useState(false);
@@ -56,6 +58,13 @@ function PhrasePlayer({track,index,c,language}:{track:Track;index:number;c:Copy;
     {voice?<p className="break-words text-xs text-muted-foreground">{c.voice}: {voice.name} ({voice.lang})</p>:<p role="status" className="rounded-xl border bg-muted/30 p-3 text-sm">{c.noVoice}</p>}
     {speaking&&<p role="status" className="text-sm text-muted-foreground">{c.speaking}</p>}
     {failed&&<p role="alert" className="text-sm text-destructive">{c.speechError}</p>}
+    {!revealed&&<fieldset className="space-y-2">
+      <legend className="font-semibold">{language==="de"?"Welche Bedeutung passt?":"Which meaning matches what you heard?"}</legend>
+      {!voice&&<p className="py-2 text-lg" dir={track.rtl?"rtl":"ltr"} lang={track.locale}>{phrase.text}</p>}
+      {options.map(option=><button type="button" key={option.i} aria-pressed={guess===option.i} onClick={()=>setGuess(option.i)}
+        className="block min-h-12 w-full rounded-xl border px-3 py-2 text-left text-sm aria-pressed:border-primary aria-pressed:bg-primary/10">{option.text}</button>)}
+      {guess!==null&&<p role="status" className="font-semibold">{guess===index?(language==="de"?"Richtig. Wiederhole den Satz.":"Correct. Repeat the phrase aloud."):(language==="de"?"Versuche es noch einmal.":"Try again or show the transcript for a clue.")}</p>}
+    </fieldset>}
     <Button type="button" variant="outline" aria-expanded={revealed} onClick={()=>setRevealed(v=>!v)} className="min-h-11 gap-2"><BookOpen className="h-4 w-4" aria-hidden="true"/>{revealed?c.hide:c.reveal}</Button>
     {revealed&&<div className="rounded-xl border bg-muted/20 p-4">
       <p lang={track.locale} dir={track.rtl?"rtl":"ltr"} className="break-words text-xl font-semibold leading-loose">{phrase.text}</p>

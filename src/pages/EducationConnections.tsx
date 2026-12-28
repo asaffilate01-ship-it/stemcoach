@@ -117,6 +117,7 @@ function EducationConnectionsWorkspace({ agendaOnly }: { agendaOnly: boolean }) 
         <nav aria-label="Filter reviewed course mappings" className="mb-4 flex flex-wrap gap-2">{EDUCATION_SOURCES.map(item => <Link key={item.id} to={educationConnectionsPath(item.id)} aria-current={source===item.id?"page":undefined} className={"inline-flex min-h-11 items-center rounded-xl border px-3 py-2 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring "+(source===item.id?"border-primary bg-primary/10 text-primary":"bg-card hover:bg-muted")}>{item.id==="standalone"?"All partner mappings":item.name}</Link>)}</nav>
         <PartnerCoursePanel source={source}/></> }
         {loading && <p role="status" className="py-6 text-sm text-muted-foreground">Loading your learning records…</p>}
+        {agendaOnly && <Button asChild className="mb-4 min-h-12"><Link to="/today">{t("today.open",{defaultValue:"Open today’s lesson"})}</Link></Button>}
         {error && (
           <div role="alert" className="mb-5 rounded-xl border border-destructive/30 p-4">
             <p className="mb-3 text-sm">{error}</p>

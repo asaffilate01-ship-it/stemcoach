@@ -108,7 +108,7 @@ export function InstitutionClassReports({ tenantId }: { tenantId: string }) {
                 </div>
                 {row.average_score_percent === null && (
                   <p className="mt-3 flex items-center gap-1 text-xs text-muted-foreground">
-                    <LockKeyhole className="h-3.5 w-3.5" /> Scores shown after at least 3 completed submissions.
+                    <LockKeyhole className="h-3.5 w-3.5" /> Scores require valid submissions from at least 3 different learners.
                   </p>
                 )}
               </article>

@@ -36,3 +36,7 @@ var/omniqora-stemcoach-revisions.json
 /content/generated/
 /content/private/
 /var/stemcoach-content/
+
+# Generated deterministically with npm run native:sync
+/android/
+/ios/

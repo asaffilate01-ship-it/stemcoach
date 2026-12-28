@@ -16,7 +16,7 @@ import { Progress } from "@/components/ui/progress";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { PUBLISHED_BANK_TARGET, summariseBankMetrics } from "@/lib/questionBankProgramme";
 import { LaunchBankPlanner } from "@/components/admin/LaunchBankPlanner";
-import { ReviewCapacityPlanner } from "@/components/admin/ReviewCapacityPlanner";
+import { SubjectInventory } from "@/components/admin/SubjectInventory";
 import { DraftVariantPreview } from "@/components/admin/DraftVariantPreview";
 
 const questionTypes = [
@@ -276,12 +276,12 @@ export default function AdminGenerate() {
           {bankProgress ? (
             <>
               <p className="mt-1 text-sm text-muted-foreground">
-                {bankProgress.published.toLocaleString()} reviewed and published of {PUBLISHED_BANK_TARGET.toLocaleString()} planned.
+                {bankProgress.published.toLocaleString()} marked published of {PUBLISHED_BANK_TARGET.toLocaleString()} planned.
                 {bankProgress.awaitingReview.toLocaleString()} awaiting review; drafts do not count as published.
               </p>
               <Progress value={bankProgress.progressPct} className="mt-3 h-3" />
               <p className="mt-2 text-xs font-semibold tabular-nums">
-                {bankProgress.progressPct.toFixed(2)}% complete · {bankProgress.remaining.toLocaleString()} reviewed questions remaining
+                {bankProgress.progressPct.toFixed(2)}% complete · {bankProgress.remaining.toLocaleString()} remaining in the legacy inventory. Publication alone does not confirm a question was independently reviewed and published.
               </p>
             </>
           ) : <p className="mt-2 text-sm text-muted-foreground">
@@ -294,7 +294,7 @@ export default function AdminGenerate() {
         </section>
 
         <LaunchBankPlanner />
-        <ReviewCapacityPlanner published={bankProgress?.published ?? null} target={PUBLISHED_BANK_TARGET} />
+        {user && isAdmin && <SubjectInventory owner={user.id} />}
         <DraftVariantPreview />
 
         {/* Draft queue progress */}

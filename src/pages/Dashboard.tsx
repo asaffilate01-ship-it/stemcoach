@@ -75,6 +75,7 @@ export default function Dashboard() {
       <AppHeader />
       <PageTransition>
         <main id="main-content" className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 pb-28 sm:px-6 md:py-8 xl:px-10">
+          {(isStudent||isAdmin)&&<Button className="mb-4 min-h-12" onClick={()=>navigate("/today")}>{german?"Heutige Lektion":"Open today’s lesson"}<ArrowRight size={18}/></Button>}
           <AcademicDesk /><EducationCases brand="stemcoach" />
           {/* Welcome header with STEMCoach */}
           <motion.div

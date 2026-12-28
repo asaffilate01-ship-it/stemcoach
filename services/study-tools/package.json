@@ -1,0 +1,14 @@
+{
+  "name": "stemcoach-study-tools",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test server.test.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "tsx": "4.21.0",
+    "zod": "3.25.76"
+  }
+}

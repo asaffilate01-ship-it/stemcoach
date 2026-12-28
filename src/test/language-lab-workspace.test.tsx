@@ -48,3 +48,13 @@ describe("language laboratory interaction",()=>{
     expect(screen.getByText("Wo ist die Bibliothek?")).toBeVisible();
   });
 });
+
+it("checks an Urdu meaning and clears the old response when advancing",()=>{
+  vi.stubGlobal("SpeechSynthesisUtterance",undefined);
+  render(<LanguageLabWorkspace/>);
+  fireEvent.click(screen.getByRole("button",{name:/Urdu/}));
+  fireEvent.click(screen.getByRole("button",{name:"Where is the library?"}));
+  expect(screen.getByText("Correct. Repeat the phrase aloud.")).toBeVisible();
+  fireEvent.click(screen.getByRole("button",{name:"Next phrase"}));
+  expect(screen.queryByText("Correct. Repeat the phrase aloud.")).not.toBeInTheDocument();
+});

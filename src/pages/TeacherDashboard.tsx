@@ -432,6 +432,12 @@ function TeacherWorkspace() {
           {reportAssignments.length > 0 && (
             <section className="mt-10">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h2 className="stem-heading text-xl">{t("teacherDashboard.recentAssignments")}</h2>{focusedAssignment&&<Button type="button" variant="outline" className="min-h-11" onClick={()=>setReportAssignment(null)}>{de?"Neueste Aufgaben anzeigen":"Show recent assignments"}</Button>}</div>
+              <label className="mb-5 block text-sm font-semibold">{de?"Aufgabe auswählen":"Find an assignment"}
+                <select className="mt-1 block min-h-12 w-full max-w-full rounded-xl border bg-background px-3" value={focusedAssignment?.id??""} onChange={e=>setReportAssignment(e.target.value||null)}>
+                  <option value="">{de?"Neueste Aufgaben":"Most recent assignments"}</option>
+                  {reportAssignments.map(a=><option key={a.id} value={a.id}>{classes.find(c=>c.id===a.class_id)?.name} · {a.title}</option>)}
+                </select>
+              </label>
               <div className="grid gap-4 lg:grid-cols-2">
                 {visibleReportAssignments.map((assignment) => {
                   const results = assignmentResults.filter((result) => result.assignment_id === assignment.id && result.class_id === assignment.class_id);
